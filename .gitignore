@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.log
+*.env
+.env*
+*_SAVE_*.json
+*_save.json

@@ -1,0 +1,17 @@
+{
+  "sha256": "94da3bac9a7744f3b00b9d434954a64a4661cde8f0f2ee918c25f37ccc520661",
+  "checks": {
+    "two inline scripts": true,
+    "both script hashes present and policy placed before them": true,
+    "no duplicate element IDs": true,
+    "no external src/href/action": true,
+    "no inline event attributes": true,
+    "no common network APIs or external web URLs in runtime": true,
+    "no eval or new Function": true,
+    "CSP connect-src none": true,
+    "no old real-world franchise reference": true,
+    "original approved branded artwork and icons restored byte-for-byte": true,
+    "creator intro and crest present": true,
+    "source rebuild exact": true
+  }
+}

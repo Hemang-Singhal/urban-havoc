@@ -1,0 +1,612 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src @@SCRIPT_HASHES@@; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none';"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#070c15"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>@@BOOTSTRAP@@</script><meta name="color-scheme" content="dark"><title>URBAN HAVOC v14.2.2 — Public Release Edition</title><style>@@STYLE@@</style><meta name="description" content="Urban Havoc is a free open-world driving and action game that runs in your browser: a 7.2 km city, 31 vehicles, races, stunts, combat and air missions. No account. Play online or download the standalone HTML for offline play.">
+<meta name="application-name" content="Urban Havoc"><meta name="apple-mobile-web-app-title" content="Urban Havoc">
+<meta property="og:type" content="website"><meta property="og:title" content="URBAN HAVOC v14.2.2 — Public Release Edition"><meta property="og:description" content="Urban Havoc is a free open-world driving and action game that runs in your browser: a 7.2 km city, 31 vehicles, races, stunts, combat and air missions. No account. Play online or download the standalone HTML for offline play.">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="URBAN HAVOC v14.2.2 — Public Release Edition"><meta name="twitter:description" content="Urban Havoc is a free open-world driving and action game that runs in your browser: a 7.2 km city, 31 vehicles, races, stunts, combat and air missions. No account. Play online or download the standalone HTML for offline play.">
+<link rel="icon" type="image/png" href="@@ICON32@@"><link rel="apple-touch-icon" href="@@ICON180@@">
+</head><body>
+<noscript><div style="position:fixed;inset:0;background:#070c15;color:#fff;font:16px sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:99999">URBAN HAVOC needs JavaScript and WebGL 2. Please enable JavaScript or use a current version of Chrome, Edge, Firefox or Safari.</div></noscript>
+<div id="rotateOverlay" role="alertdialog" aria-label="Rotate your device"><div><span class="rotIcon">📱</span><b>ROTATE YOUR PHONE</b>Urban Havoc plays in landscape.<br>Turn your device sideways for the full view.<br><button id="rotateContinue" type="button">CONTINUE ANYWAY</button></div></div>
+<main id="app" data-mode="BOOT" data-activity="drive" data-mission="on" data-hints="off">
+ <canvas id="view" tabindex="-1" aria-label="3D open-world driving view"></canvas>
+ <div class="vignette"></div>
+
+ <section id="splashScreen" aria-label="Urban Havoc Cover Intro">
+  <div id="splashStage">
+   <img id="splashBg" alt="" aria-hidden="true">
+   <img id="splashArt" src="@@COVER@@" alt="Urban Havoc promotional cover developed by Hemang Singhal">
+   <div id="splashStrobe"></div>
+   <div id="splashGlint"></div>
+   <div id="splashVignette"></div>
+   <canvas id="splashEmbers"></canvas>
+  </div>
+  <div id="splashIntroCard">
+   <div class="splashCrest">HS</div>
+   <div class="splashEyebrow">AN ORIGINAL WEBGL2 OPEN-WORLD EXPERIENCE</div>
+   <div class="splashPresents"><b>HEMANG SINGHAL</b> PRESENTS</div>
+  </div>
+  <div id="splashTopBar">
+   <div class="splashPills">
+    <span class="gold" data-uh="badge">v14.2.2 PUBLIC RELEASE EDITION</span>
+    <span>7.2×7.2 KM WORLD</span>
+    <span>16 DISTRICTS</span>
+    <span>31 VEHICLES</span>
+    <span>OFFLINE HTML</span>
+   </div>
+   <button id="splashSkip" type="button" aria-label="Skip the intro">SKIP INTRO ▸ <small>(ENTER)</small></button>
+  </div>
+  <div id="splashBarWrap">
+   <div class="splashMetaRow">
+    <span id="splashStatus">INITIALISING WEBGL2 ENGINE…</span>
+    <span id="splashPct">0%</span>
+   </div>
+   <div class="splashTrack"><i id="splashFill"></i></div>
+   <div id="splashTip"><b>PRO TIP:</b> Swap cars out of police sight to trigger PLATE CLEAN and shrink their search radius.</div>
+  </div>
+ </section>
+
+ <section id="menu" class="menu" hidden>
+  <div id="saveNotice" role="alert" hidden><span id="saveNoticeText"></span> <button id="saveNoticeBtn" class="secondary">OPEN SETTINGS</button><button id="saveNoticeX" class="secondary" aria-label="Dismiss">×</button></div>
+  <div class="menuTopBar">
+   <div class="menuProfileChip">
+    <span class="avatarBadge">UH</span>
+    <div>
+     <strong id="menuLevel">LV. 1</strong>
+     <div class="miniXp"><i id="menuXpFill"></i></div>
+     <small id="menuXpText">0 / 500 XP</small>
+    </div>
+   </div>
+   <div class="menuCurrencies">
+    <span class="currPill"><i class="coinIcon">$</i> <b id="menuCoins">500</b></span>
+    <span class="currPill"><i class="diamondIcon">◆</i> <b id="menuDiamonds">10</b></span>
+   </div>
+  </div>
+  <div class="brand">
+   <div class="eyebrow"><span class="stripe"></span> 7.2×7.2 KM OPEN WORLD · 16 DISTRICTS · 31 VEHICLES</div>
+   <h1>URBAN<span>HAVOC</span></h1>
+   <div class="edition" data-uh="edition">PUBLIC RELEASE EDITION · v14.2.2</div>
+   <div class="line"></div>
+   <button id="play" class="primary bigPlay">▶ &nbsp; PLAY NOW <span>CAREER TAXI</span></button>
+   <div class="menuGrid4">
+    <button id="btnCareer" class="navTile"><strong>CAREER</strong><small>Timed Fares</small></button>
+    <button id="freePlay" class="navTile"><strong>FREE ROAM</strong><small>7.2×7.2 km Map</small></button>
+    <button id="btnCrazyRush" class="navTile"><strong>CRAZY RUSH</strong><small>3:00 Blitz</small></button>
+    <button id="menuGarage" class="navTile goldTile"><strong>GARAGE</strong><small>31 Rides &amp; Air</small></button>
+   </div>
+   <div class="menuGrid4">
+    <button id="menuModes" class="navTile"><strong>ALL MODES</strong><small>8 + Courier</small></button>
+    <button id="menuMap" class="navTile"><strong>CITY MAP</strong><small>Waypoints</small></button>
+    <button id="menuProfile" class="navTile"><strong>ACHIEVEMENTS</strong><small id="menuAchBadge">0 / 36</small></button>
+    <button id="menuSettings" class="navTile"><strong>SETTINGS</strong><small>Audio / Controls</small></button>
+   </div>
+   <button id="menuStart" class="navTile startTile"><strong>📍 START POINT</strong><small id="menuStartLabel">DOWNTOWN (DEFAULT) · CHOOSE ON MAP</small></button>
+   <div class="menuhint">WASD / ARROWS Drive · SHIFT Nitro · SPACE Drift/Jump · E Exit/Enter · F Horn/Use · C Camera · M Map · ESC Pause</div>
+  </div>
+  <div class="vehicleTag">
+   <span>EQUIPPED VEHICLE</span>
+   <strong id="menuVehicleName">CITY TAXI GT</strong>
+   <small id="menuEnvLabel">ULTRA PBR • HARBOUR METROPOLIS</small>
+  </div>
+ </section>
+
+ <section id="hud" hidden>
+  <div id="quickDock" aria-label="Quick controls">
+   <button id="qdPhone" class="qdBtn" title="Open Havoc Phone (Tab)">📱 PHONE <kbd>TAB</kbd></button>
+   <button id="qdMap" class="qdBtn" title="Interactive World Map (M)">🗺 MAP <kbd>M</kbd></button>
+   <button id="qdCam" class="qdBtn" title="Switch Camera View (C)">📷 CAM <kbd>C</kbd></button>
+   <button id="qdRadio" class="qdBtn" title="Cycle FM Radio (N)">♪ RADIO <kbd>N</kbd></button>
+   <button id="qdPhoto" class="qdBtn" title="Photo Mode (P)">📸 PHOTO <kbd>P</kbd></button>
+   <button id="qdPartner" class="qdBtn" title="Cycle AI Partner Stance (O)">🤝 ALLY <kbd>O</kbd></button>
+   <button id="qdReset" class="qdBtn" title="Recover to Nearest Road (R)">🔧 RESET <kbd>R</kbd></button>
+   <button id="qdHelp" class="qdBtn" title="Controls & Help Guide (F1)">❓ HELP</button>
+   <button id="qdZen" class="qdBtn" title="Hide / show HUD (H)">🧼 HUD</button>
+   <button id="qdFull" class="qdBtn" title="Fullscreen">⛶ FULL</button>
+  </div>
+  <button id="actionPill" hidden><kbd id="apKey">E</kbd><span id="apText">INTERACT</span></button>
+  <div id="touchPad" hidden>
+   <div id="tpSteer" aria-label="Steering slider"><span class="tpArrow">◀</span><div id="tpKnob"></div><span class="tpArrow">▶</span></div>
+   <div class="tpRight">
+    <button class="tpBtn wide cyan" data-hold="nitro">NITRO</button>
+    <button class="tpBtn wide" data-hold="handbrake">DRIFT</button>
+    <button class="tpBtn wide" data-hold="back">BRAKE</button>
+    <button class="tpBtn wide gold gas" data-hold="forward">GAS</button>
+   </div>
+   <div id="tpUtil">
+    <button class="tpMini" id="tpExit" aria-label="Enter or exit vehicle">EXIT</button>
+    <button class="tpMini fire" id="tpFire" aria-label="Fire">FIRE</button>
+    <button class="tpMini" id="tpCam" aria-label="Change camera">📷</button>
+    <button class="tpMini" id="tpMenu" aria-label="More controls">☰</button>
+   </div>
+  </div>
+  <div class="mission panel">
+   <div class="currency">
+    <span><i class="coinIcon">$</i> <b id="coins">500</b></span>
+    <span><i class="diamondIcon">◆</i> <b id="diamonds">10</b></span>
+    <span class="envPill" id="hudEnv">DAY</span>
+   </div>
+   <div class="missionTop">
+    <div><small id="phase">FIND PASSENGER</small><strong id="targetName">—</strong></div>
+    <b id="timer">—:—</b>
+   </div>
+   <div class="missionBottom">
+    <span id="routeDistance">— m</span>
+    <span id="fareValue">FARE ON PICKUP</span>
+   </div>
+   <small id="fareHint">FOLLOW THE GREEN ROUTE</small>
+   <div class="progression">
+    <div><b id="level">LEVEL 1</b><small id="xpText">0 / 500 XP</small></div>
+    <div class="xpTrack"><i id="xpFill"></i></div>
+   </div>
+   <small id="saveStatus"></small>
+  </div>
+
+  <div class="gps">
+   <div id="gpsSpacer" class="gpsSpacer"></div>
+   <small id="turnLabel">STRAIGHT</small>
+  </div>
+
+  <div class="topright">
+   <div class="wantedBox">
+    <div id="wantedStars" class="wantedStars" data-stars="0" aria-label="Police wanted level">
+     <span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+    </div>
+    <small id="wantedState" hidden>EVADE POLICE</small>
+   </div>
+   <div id="diagnosticInfo" hidden>
+    <span id="fps">— FPS</span>
+    <span id="qualityBadge">ULTRA</span>
+    <span id="renderStats"></span>
+   </div>
+   <button id="pauseButton" title="Pause (Escape)" aria-label="Pause">Ⅱ</button>
+  </div>
+
+  <div class="cashCorner panel" id="cashCorner">
+   <span class="cashAmt"><i class="coinIcon">$</i><b id="cashVal">0</b></span>
+   <span class="comboBadge" id="comboBadge" data-tier="0">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rBg" cx="22" cy="22" r="19"/><circle id="comboRing" class="rFg" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"/></svg>
+    <b id="comboMult">×1</b>
+   </span>
+  </div>
+  <div id="callouts" aria-live="polite"></div>
+  <div id="fareToast" hidden><small id="ftHeader">FARE COMPLETE</small><strong id="ftTotal">+$0</strong><span id="ftSub"></span></div>
+  <div id="unlockToast" hidden></div>
+  <div id="radioToast" hidden><small>FM TUNER · N TO SWITCH</small><b id="rtName">RADIO OFF</b></div>
+  <div id="combatHud" hidden>
+   <div class="cbBars"><div class="cbBar hp"><i id="hpFill"></i><b id="hpText">100</b></div><div class="cbBar ar"><i id="arFill"></i><b id="arText">0</b></div></div>
+   <div class="cbWeap"><b id="wName">SIDEARM</b><span id="wAmmo">12 / 48</span><small id="wMed">MEDKITS 1 · K RELOAD · L MEDKIT</small></div>
+  </div>
+  <div id="opsPanel" hidden><div class="opsBox"><div class="opsHead"><b>ARMS DEALER · SAFEHOUSE</b><span id="opsCash">$0</span><span id="opsPts">SKILL POINTS 0</span></div><div class="opsTabs"><button id="tab_arms" class="on">ARMS</button><button id="tab_skills">SKILLS</button><button id="tab_contracts">CONTRACTS</button><button id="tab_comp">PARTNER</button></div><div id="opsBody"></div><div class="opsFoot">ESC · CLOSE</div></div></div>
+  <div id="rushHud" hidden aria-live="off"><div class="rhHead"><b>STUNT RUSH</b><span id="rhTier">NEXT · BRONZE 900</span></div><div class="rhRow"><div class="rhCell"><small>SCORE</small><strong id="rhScore">0</strong></div><div class="rhCell rhMult" id="rhMult"><small>MULTIPLIER</small><strong id="rhMultV">×1</strong><i><u id="rhMultFill"></u></i></div><div class="rhCell rhTime" id="rhTime"><small>TIME</small><strong id="rhTimeV">1:30</strong></div></div><div id="rhBar"><i id="rhBarFill"></i><s style="left:30%"></s><s style="left:60%"></s></div></div>
+  <div id="contractHud" hidden><b id="ctTitle"></b><span id="ctObj"></span><div id="ctBar"><i id="ctFill"></i></div></div>
+  <div id="dmgNums"></div>
+  <div id="bossBar" hidden><b id="bbName"></b><span id="bbPhase"></span><div class="bbTrack"><i id="bbFill"></i></div></div>
+  <div id="flashFx"></div>
+  <div id="hitMarker"></div><div id="killFeed"></div><div id="hurtFx"></div><div id="focusFx"></div>
+  <div id="raceHud" hidden><div class="raceTopRow"><div id="racePos">1ST</div><div class="raceMeta"><small id="raceName">STREET RACE</small><strong id="raceLap">SPRINT · CP 0/7</strong><span><span id="raceClock">00:00.0</span><b id="raceBonusTag"></b></span></div></div><div id="raceProgWrap"><div id="raceProgFill"></div><div id="raceProgDots"></div><span class="raceFlagEnd">🏁</span></div></div>
+  <div id="raceCount" hidden>3</div>
+  <div id="compHud" hidden title="Click or press O to cycle Partner stance"></div>
+  <div id="chuteHud" hidden>SKYDIVING · ALT 0m · SPACE DEPLOY CHUTE</div>
+  <div id="chopperBar" hidden><b>🚁 HARBOUR POLICE CHOPPER</b><div class="chTrack"><i id="chopperFill"></i></div></div>
+  <div id="phonePanel" hidden><div class="phoneTop"><b>📱 HAVOC PHONE</b><span id="phoneCash">$500</span></div><div class="phoneTabs"><button id="phTab_mech" class="on">RIDES</button><button id="phTab_daily">DAILY</button><button id="phTab_emp">EMPIRE</button><button id="phTab_ops">OPS</button></div><div id="phoneBody"></div><div class="opsMsg" id="phoneMsg"></div><div class="phoneFoot"><span>TAB · CLOSE PHONE</span><button id="phoneClose" class="secondary smallBtn" style="padding:3px 8px;font-size:10px">✕</button></div></div>
+  <div id="dbReticle" hidden><div class="dbCross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i></div><small id="dbTag">DRIVE-BY</small></div>
+  <div id="dmgArcs">
+   <div class="dmgArc" id="dmgArc0"><svg viewBox="0 0 240 240"><path d="M 74 28 A 104 104 0 0 1 166 28" fill="none" stroke="#ff2842" stroke-width="11" stroke-linecap="round"/></svg></div>
+   <div class="dmgArc" id="dmgArc1"><svg viewBox="0 0 240 240"><path d="M 74 28 A 104 104 0 0 1 166 28" fill="none" stroke="#ff2842" stroke-width="11" stroke-linecap="round"/></svg></div>
+   <div class="dmgArc" id="dmgArc2"><svg viewBox="0 0 240 240"><path d="M 74 28 A 104 104 0 0 1 166 28" fill="none" stroke="#ff2842" stroke-width="11" stroke-linecap="round"/></svg></div>
+  </div>
+  <div id="healPanel" hidden><div id="healBox" class="healBox"><div class="healHead"><b id="healTitle">FOOD STAND</b><span id="healCash">$0</span></div><div class="healVitals" id="healVitals">HP 100 / 100</div><div id="healBody"></div><div class="opsMsg" id="healMsg"></div><div class="opsFoot">ESC · CLOSE</div></div></div>
+  <div id="downFx" hidden><b id="downTitle">DOWNED</b><span id="downSub"></span></div>
+  <div id="wastedFx" hidden><b>WASTED</b><span id="wastedSub"></span></div>
+  <div id="flightHud" hidden><div id="horizon"><i id="horizonLine"></i></div><div id="thrBar"><i id="thrFill"></i></div><b id="thrText">THR 0%</b><b id="stallWarn" hidden>STALL · PUSH NOSE DOWN</b></div>
+
+  <div class="mapWrap">
+   <canvas id="minimap" width="480" height="480" aria-label="Circular minimap"></canvas>
+   <b>N</b>
+   <small><span id="districtName">DOWNTOWN</span> · <span id="distance">0.00 km</span></small>
+  </div>
+
+  <div id="notice" role="status"></div>
+  <div id="skillState"></div>
+  <div id="impact">IMPACT</div>
+
+  <div class="vitalsWrap">
+   <div id="radioPill"><span>♪ RADIO OFF</span><small>N</small></div>
+   <div id="nitroPanel" class="vitalBar nitro panel">
+    <div class="vitalRow"><b>NITRO</b><span id="nitroValue">100%</span></div>
+    <div class="nitroTrack"><i id="nitroFill"></i></div>
+   </div>
+   <div id="focusPanel" class="vitalBar panel">
+    <div class="vitalRow"><b>FOCUS (Z)</b><span id="focusValue">100%</span></div>
+    <div class="nitroTrack"><i id="focusFill"></i></div>
+   </div>
+   <div id="staminaPanel" class="vitalBar panel" hidden>
+    <div class="vitalRow"><b>STAMINA</b><span id="staminaValue">100%</span></div>
+    <div class="nitroTrack"><i id="staminaFill"></i></div>
+    <div class="equipRow">
+     <span id="equip0" class="eqSlot active">1 BATON</span>
+     <span id="equip1" class="eqSlot">2 EMP</span>
+         </div>
+   </div>
+  </div>
+
+  <div id="interactHint" class="panel">E · EXIT VEHICLE &nbsp;|&nbsp; C · CAMERA</div>
+  <div class="controls panel" id="controlPanel">
+   <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive &nbsp; <kbd>SHIFT</kbd> Nitro &nbsp; <kbd>SPACE</kbd> Drift</div>
+   <div><kbd>E</kbd> Exit/Enter &nbsp; <kbd>F</kbd> Horn &nbsp; <kbd>C</kbd> Camera &nbsp; <kbd>M</kbd> Map</div>
+  </div>
+
+  <div id="gauge" class="gauge">
+   <div class="ticks"></div>
+   <div id="needle"></div>
+   <svg class="gaugeScale" viewBox="0 0 200 200" aria-hidden="true">
+    <text x="41" y="152" font-size="7.5" fill="#bcd0dd" text-anchor="middle">0</text>
+    <text x="30" y="70" font-size="7.5" fill="#bcd0dd" text-anchor="middle">80</text>
+    <text x="100" y="25" font-size="7.5" fill="#bcd0dd" text-anchor="middle">160</text>
+    <text x="170" y="70" font-size="7.5" fill="#bcd0dd" text-anchor="middle">240</text>
+    <text x="159" y="152" font-size="7.5" fill="#bcd0dd" text-anchor="middle">320</text>
+   </svg>
+   <div class="gaugeinner">
+    <span>SPEED</span>
+    <strong id="speed">0</strong>
+    <small>KM/H</small>
+    <b id="gear">N</b>
+   </div>
+   <div class="gaugeLabel" id="gaugeName">CITY TAXI GT</div>
+  </div>
+ </section>
+
+ <section id="garageScreen" class="garageOverlay" hidden>
+  <div class="garageTop">
+   <button id="garageBack" class="secondary smallBtn">‹ BACK</button>
+   <h2>LUXURY GARAGE <small>DRAG TO ROTATE 3D PREVIEW</small></h2>
+   <div class="menuCurrencies">
+    <span class="currPill"><i class="coinIcon">$</i> <b id="garageCoins">500</b></span>
+    <span class="currPill"><i class="diamondIcon">◆</i> <b id="garageDiamonds">10</b></span>
+   </div>
+  </div>
+  <div class="garageBody">
+   <div class="gListWrap panel">
+    <input id="garageSearch" class="gSearch" type="text" placeholder="Search 31 rides...">
+    <div id="garageFilters" class="gFilters">
+     <button class="gFilt active" data-cat="all">ALL</button>
+     <button class="gFilt" data-cat="owned">OWNED</button>
+     <button class="gFilt" data-cat="cars">CARS</button>
+     <button class="gFilt" data-cat="super">SUPER</button>
+     <button class="gFilt" data-cat="bikes">BIKES</button>
+     <button class="gFilt" data-cat="air">AIR</button>
+     <button class="gFilt" data-cat="special">SPECIAL</button>
+    </div>
+    <aside id="garageList" class="garageList" style="flex:1;padding:2px 0" aria-label="Vehicle roster"></aside>
+   </div>
+   <div id="garageViewport" class="garageCenter"></div>
+   <aside class="garageRight panel">
+    <div class="gTitleRow">
+     <h3 id="gVehName">CITY TAXI GT</h3>
+     <span id="gVehClass" class="classBadge">CLASS B</span>
+    </div>
+    <small id="gVehCat" class="gCat">HERO TAXI</small>
+    <div class="statBars">
+     <div class="statRow"><span>Top Speed</span><div class="sTrack"><i id="barSpeed"></i></div><b id="valSpeed">168</b></div>
+     <div class="statRow"><span>Acceleration</span><div class="sTrack"><i id="barAccel"></i></div><b id="valAccel">55</b></div>
+     <div class="statRow"><span>Braking</span><div class="sTrack"><i id="barBrake"></i></div><b id="valBrake">64</b></div>
+     <div class="statRow"><span>Handling</span><div class="sTrack"><i id="barHandle"></i></div><b id="valHandle">64</b></div>
+     <div class="statRow"><span>Nitro</span><div class="sTrack"><i id="barNitro"></i></div><b id="valNitro">56</b></div>
+    </div>
+    <div id="gPriceLine" class="gPriceLine">OWNED</div>
+    <button id="gActionBtn" class="primary">EQUIP VEHICLE</button>
+    <button id="gDriveBtn" class="secondary">DRIVE NOW</button>
+   </aside>
+  </div>
+  <div class="garageBottom panel">
+   <div class="gTabs">
+    <button id="tabUpgrades" class="gTab active">UPGRADES</button>
+    <button id="tabPaint" class="gTab">PAINT</button>
+    <button id="tabWheels" class="gTab">WHEELS</button>
+    <button id="tabNeon" class="gTab">NEON</button>
+   </div>
+   <div id="gPanelUpgrades" class="gStrip"></div>
+   <div id="gPanelPaint" class="gStrip" hidden></div>
+   <div id="gPanelWheels" class="gStrip" hidden></div>
+   <div id="gPanelNeon" class="gStrip" hidden></div>
+  </div>
+ </section>
+
+ <section id="modesScreen" class="overlay" hidden>
+  <div class="dialog modesDialog">
+   <div class="eyebrow">URBAN HAVOC / 8 MODES + EXPRESS COURIER</div>
+   <h2>SELECT GAME MODE</h2>
+   <div id="modesGrid" class="modesGrid"></div>
+   <button id="modesBack" class="secondary">BACK TO MENU</button>
+  </div>
+ </section>
+
+ <section id="rewardScreen" class="overlay" hidden>
+  <div class="dialog rewardDialog">
+   <div class="rewardLaurel">★ MISSION COMPLETE ★</div>
+   <h2 id="rewTitle">TAXI DELIVERY</h2>
+   <small id="rewDest" class="rewDest">Marina Bay</small>
+   <div id="rewBest" hidden><small></small><strong></strong><em></em></div>
+   <div class="rewBreakdown">
+    <div><span>Base Fare / Reward</span><b id="rewBase">0</b></div>
+    <div><span>Near misses · banked</span><b id="rewNear">0</b></div>
+    <div><span>Time Bonus</span><b id="rewTime">0</b></div>
+    <div><span>Drift &amp; stunts · banked</span><b id="rewSkill">0</b></div>
+    <div class="rewTotalRow"><span>EVENT PAYOUT</span><strong id="rewTotal">$ 0</strong></div>
+   </div>
+   <div class="rewMeta">
+    <div class="rewBox"><small>DIAMONDS EARNED</small><strong id="rewDiamonds">◆ 0</strong></div>
+    <div class="rewBox"><small>XP GAINED</small><strong id="rewXp">+0 XP</strong><div class="xpTrack"><i id="rewXpBar"></i></div></div>
+   </div>
+   <div id="rewAch" class="rewAch" hidden></div>
+   <div class="rewBtns">
+    <button id="rewReplay" class="secondary">REPLAY</button>
+    <button id="rewContinue" class="secondary">FREE ROAM</button>
+    <button id="rewNext" class="primary">CONTINUE</button>
+   </div>
+  </div>
+ </section>
+
+ <section id="pause" class="overlay" hidden>
+  <div class="dialog">
+   <div class="eyebrow" data-uh="eyebrow">URBAN HAVOC v14.2.2 · PUBLIC RELEASE EDITION</div>
+   <h2>PAUSED</h2>
+   <p>Simulation is suspended. All timers frozen.</p>
+   <div class="pauseControlsCard">
+    <b>CONTROLS &amp; INSTRUCTIONS (SHOWN WHILE PAUSED)</b>
+    <div class="pauseControlsGrid">
+     <div><span>Drive / Move</span><b><kbd>WASD</kbd> / Arrows</b></div>
+     <div><span>Nitro / Sprint</span><b><kbd>SHIFT</kbd></b></div>
+     <div><span>Drift / Jump / Chute</span><b><kbd>SPACE</kbd></b></div>
+     <div><span>Enter / Exit / Bail</span><b><kbd>E</kbd></b></div>
+     <div><span>Shoot / Drive-By</span><b><kbd>LMB</kbd> / <kbd>RMB</kbd></b></div>
+     <div><span>Phone / Map</span><b><kbd>TAB</kbd> / <kbd>M</kbd></b></div>
+     <div><span>Camera / Radio</span><b><kbd>C</kbd> / <kbd>N</kbd></b></div>
+     <div><span>Focus / Partner / Photo</span><b><kbd>Z</kbd> / <kbd>O</kbd> / <kbd>P</kbd></b></div>
+     <div><span>Cover / Reload / Med</span><b><kbd>V</kbd> / <kbd>K</kbd> / <kbd>L</kbd></b></div>
+     <div><span>Reset / Zen HUD</span><b><kbd>R</kbd> / <kbd>H</kbd></b></div>
+    </div>
+   </div>
+   <label class="pauseToggleRow"><input type="checkbox" id="pauseHintsToggle"> Keep instructions &amp; quick-dock visible while playing</label>
+   <details class="profile"><summary>PROGRESS &amp; STATS</summary><p id="profileSummary"></p><small id="achievementsList"></small></details>
+   <button id="resume" class="primary">RESUME GAME</button>
+   <button id="pauseGarage" class="secondary">OPEN GARAGE</button>
+   <button id="pausePhoto" class="secondary">📸 PHOTO MODE (P)</button>
+   <button id="mapOpen" class="secondary">INTERACTIVE WORLD MAP</button>
+   <button id="pauseHelp" class="secondary">❓ CONTROLS &amp; GAME GUIDE (F1)</button>
+   <button id="pauseSettings" class="secondary">SETTINGS</button>
+   <button id="enableFares" class="secondary" hidden>ENABLE TAXI FARES</button>
+   <button id="pauseRestartRace" class="secondary" hidden>🔄 RESTART RACE</button>
+   <button id="pauseAbandonRace" class="secondary" hidden>🏁 ABANDON RACE</button>
+   <button id="cancelFare" class="secondary">CANCEL ACTIVE FARE</button>
+   <button id="restart" class="secondary">RESTART SESSION</button>
+   <button id="exit" class="secondary">MAIN MENU</button>
+  </div>
+ </section>
+
+ <section id="settings" class="overlay" hidden>
+  <div class="dialog">
+   <div class="eyebrow">CONFIGURATION</div>
+   <h2>SETTINGS</h2>
+      <label for="tier">GRAPHICS PRESET</label><select id="tier"><option value="auto">Auto (recommended)</option><option value="low">Low</option><option value="balanced">Balanced</option><option value="high">High</option><option value="ultra">Ultra</option></select><div class="panel" style="padding:8px 10px;margin:6px 0;font-size:11px;color:var(--gold);letter-spacing:.08em">GRAPHICS: <b id="qualityName">AUTO</b><small id="qualityInfo" style="margin:3px 0 0"></small></div><label for="viewDist">VIEW DISTANCE</label><select id="viewDist"><option value="0.7">Short</option><option value="1">Normal</option><option value="1.3">Long</option></select><label for="resScale">RENDER RESOLUTION</label><select id="resScale"><option value="0.7">70%</option><option value="0.85">85%</option><option value="1">100%</option></select><label for="camDist">CAMERA DISTANCE <span id="camDistLabel">100%</span></label><input id="camDist" type="range" min="70" max="130" value="100"><button id="fullscreenBtn" class="secondary">TOGGLE FULLSCREEN</button>   <label for="volume">MASTER AUDIO <span id="volumeLabel">55%</span></label>
+   <input id="volume" type="range" min="0" max="100" value="55">
+   <label for="engineVolume">ENGINE VOLUME <span id="engineVolumeLabel">100%</span></label>
+   <input id="engineVolume" type="range" min="0" max="100" value="100">
+   <label for="effectsVolume">EFFECTS &amp; SIRENS <span id="effectsVolumeLabel">80%</span></label>
+   <input id="effectsVolume" type="range" min="0" max="100" value="80">
+   <label for="musicVolume">RADIO / MUSIC <span id="musicVolumeLabel">45%</span></label>
+   <input id="musicVolume" type="range" min="0" max="100" value="45">
+   <label>KEY BINDINGS <small>(click, then press a key · arrows always work)</small></label><div id="keyBinds"></div><small id="keyMsg"></small><button id="keyDefaults" class="secondary">RESTORE DEFAULT KEYS</button><label for="hudScale">HUD SCALE <span id="hudScaleLabel">100%</span></label><input id="hudScale" type="range" min="70" max="130" value="100"><label><input type="checkbox" id="reduced"> Reduced motion (no flashing, no camera shake)</label><label for="shake">CAMERA SHAKE <span id="shakeLabel">25%</span></label>
+   <input id="shake" type="range" min="0" max="100" value="25">
+   <label for="density">TRAFFIC DENSITY</label>
+   <select id="density"><option value="16">Light / 16</option><option value="22">Normal / 22</option><option value="30">Dense / 30</option></select>
+   <label class="check"><input type="checkbox" id="mute"> Mute all audio</label>
+   <label class="check"><input type="checkbox" id="chevrons"> Road GPS chevrons</label>
+   <label class="check"><input type="checkbox" id="diagnostics"> FPS &amp; performance diagnostics</label>
+   <label class="check"><input type="checkbox" id="optPBR" checked> PBR textures + cubemap reflections</label>
+   <label class="check"><input type="checkbox" id="optShadows" checked> Real sun shadows (8-tap soft PCF)</label>
+   <label class="check"><input type="checkbox" id="optBloom" checked> HDR bloom + high-speed motion blur</label>
+    <label class="check"><input type="checkbox" id="optPerf"> Performance mode (lower resolution &amp; view distance for weaker devices)</label>
+   <label class="check"><input type="checkbox" id="contrast"> High-contrast HUD (bolder panels &amp; outlines)</label>
+   <small id="perfStatus" data-on="0">PERFORMANCE MODE: OFF — full Ultra resolution and view distance.</small>
+   <label class="check"><input type="checkbox" id="adaptive" checked> Adaptive resolution scaling (60 FPS target)</label>
+   <label class="check"><input type="checkbox" id="driveAssist" checked> Comfort driving assist (smooth steering &amp; stability)</label>
+   <label class="check"><input type="checkbox" id="showHints"> Show on-screen instructions &amp; quick-dock while playing</label>
+   <label class="check"><input type="checkbox" id="touchToggle"> On-screen touch / click driving pad</label>
+   <small id="storage">Settings saved locally where supported.</small>
+   <div class="saveTools">
+    <small>PORTABLE SAVE DATA (JSON · UNIFIED SCHEMA v7)</small>
+    <button id="exportSave" class="secondary">EXPORT JSON</button>
+    <button id="importSave" class="secondary">IMPORT JSON</button>
+    <input id="saveFile" type="file" accept=".json,application/json" hidden>
+    <button id="restoreSave" class="secondary">RESTORE BACKUP</button>
+    <button id="resetSave" class="secondary">RESET PROGRESS</button>
+    <small id="saveMessage" role="status"></small>
+   </div>
+   <button id="replaySplashBtn" class="secondary">🎬 REPLAY COVER INTRO</button>
+   <button id="defaults" class="secondary">RESTORE DEFAULTS</button>
+   <div id="toolsRow"><button id="diagCopy" class="secondary">COPY DIAGNOSTICS</button><button id="installBtn" class="secondary" hidden>INSTALL GAME</button></div>
+   <button id="settingsBack" class="primary">BACK</button>
+  </div>
+ </section>
+
+ <section id="mapScreen" class="overlay" hidden>
+  <div class="dialog mapDialog">
+   <div class="eyebrow">7.2×7.2 KM CONTINUOUS WORLD · 16 DISTRICTS</div>
+   <div class="mapHeaderRow">
+    <h2>WORLD MAP</h2>
+    <div class="mapToolbar">
+     <button id="mapCenterMe" class="secondary smallBtn">◎ CENTER ME</button>
+     <button id="mapZoomIn" class="secondary smallBtn">+</button>
+     <button id="mapZoomOut" class="secondary smallBtn">−</button>
+     <button id="mapReset" class="secondary smallBtn">FIT ALL</button>
+     <button id="mapPickStart" class="secondary smallBtn">📍 SET START</button>
+     <button id="mapResetStart" class="secondary smallBtn">↺ DEFAULT START</button>
+     <button id="mapClearWp" class="secondary smallBtn">✕ CLEAR PIN</button>
+    </div>
+   </div>
+   <small class="mapHint">Hover to preview a pin and see distance · Click to set a cyan GPS waypoint · Drag to pan · Scroll to zoom · ⚡ Fast Travel</small>
+   <div class="mapSplit">
+    <div class="mapCanvasBox"><canvas id="fullMap" width="1320" height="1240" aria-label="Interactive 7.2×7.2 km world map"></canvas></div>
+    <div class="pinSidebar">
+     <h3>QUICK-PIN &amp; FAST TRAVEL</h3>
+     <input id="pinSearch" class="pinSearch" type="text" placeholder="Search landmark or district...">
+     <div id="pinList" class="pinList"></div>
+    </div>
+   </div>
+   <div class="mapLegendRow">
+    <span><i style="background:#39ff65"></i> Route</span>
+    <span><i style="background:#00d9ff"></i> Waypoint</span>
+    <span><i style="background:#ff8a00"></i> Food Stand</span>
+    <span><i style="background:#39ff65"></i> Hospital Heal</span>
+    <span><i style="background:#00e5ff"></i> Pay &amp; Spray</span>
+    <span><i style="background:#ffdc38"></i> Speed Trap</span>
+    <span><i style="background:#d94dff"></i> Street Race</span>
+    <span><i style="background:#2ee868"></i> Property</span>
+    <span><i style="background:#ffd23f"></i> Sky Ring</span>
+    <span><i style="background:#ffc107"></i> Multistorey Garage</span>
+    <span><i style="background:#ff2842"></i> Police Unit</span>
+    <span><i style="background:rgba(255,40,60,.45);border:1px dashed #ff3d4a"></i> Restricted Zone</span>
+   </div>
+   <button id="mapBack" class="primary">BACK</button>
+  </div>
+ </section>
+
+ <section id="raceBrief" class="overlay" hidden>
+  <div class="dialog rbDialog">
+   <div class="rbScroll">
+   <div class="rbHead">
+    <div><div class="eyebrow" id="rbEyebrow">PRE-RACE TRACK BRIEFING · ZERO 90° TURNS</div><h2 id="rbTitle">DOWNTOWN GRAND STRAIGHT</h2></div>
+    <span class="rbBadge" id="rbBadge">HIGH-SPEED SPRINT</span>
+   </div>
+   <div class="rbTabs" id="rbTabs"></div>
+   <select id="rbCompact" aria-label="Select race course"></select>
+   <div class="rbBody">
+    <div class="rbMapBox">
+     <canvas id="rbMapCanvas" width="900" height="506" aria-label="Pre-race route map preview"></canvas>
+     <div class="rbLegend">
+      <span><i style="background:#39ff65"></i> Start (S)</span>
+      <span><i style="background:#ffc107"></i> Finish (F)</span>
+      <span><i style="background:#ff4df0"></i> Sprint Corridor</span>
+      <span><i style="background:#ff7b24"></i> Barricades (Dodge)</span>
+      <span><i style="background:#4da3ff"></i> Corridor Traffic</span>
+      <span><i style="background:#00e5ff"></i> Boost Pads</span>
+      <span><i style="background:#ffe044"></i> Stunt Ramps</span>
+     </div>
+     <div class="rbLaneWrap">
+      <div class="rbLaneHead"><span>LANE-BY-LANE CORRIDOR RADAR (LEFT · CENTER · RIGHT)</span><b>START ▸ FINISH</b></div>
+      <canvas id="rbLaneCanvas" width="900" height="120" aria-label="Lane-by-lane strip of barricades, traffic, boost pads and stunt ramps"></canvas>
+     </div>
+    </div>
+    <div class="rbInfo">
+     <p class="rbDesc" id="rbDesc">Full-throttle straight highway corridor with gentle sweeping curves, dodgeable barricades, boost pads, and stunt ramps.</p>
+     <div class="rbStats">
+      <div class="rbStat"><small>CORRIDOR LENGTH</small><strong id="rbDist">1.83 km</strong></div>
+      <div class="rbStat cyan"><small>MAX CURVE ANGLE</small><strong id="rbCurve">5.0° (STRAIGHT)</strong></div>
+      <div class="rbStat"><small>HAZARDS TO DODGE</small><strong id="rbHazards">8 Barricades · 6 Traffic</strong></div>
+      <div class="rbStat cyan"><small>SPEED BOOSTS</small><strong id="rbBoosts">7 Boost Pads · 3 Ramps</strong></div>
+      <div class="rbStat"><small>OPPONENTS</small><strong id="rbRivals">3 Class-Matched Rivals</strong></div>
+      <div class="rbStat gold"><small>1ST PLACE PRIZE</small><strong id="rbPrize">$1,400 · ◆ 4</strong></div>
+      <div class="rbStat rbBestTile" id="rbBestTile"><small>★ YOUR PERSONAL BEST</small><strong id="rbBest">NO TIME SET YET</strong></div>
+     </div>
+     <div class="rbTips">⚡ <b>TIPS:</b> Hold <b>GAS</b> right on <b>GO!</b> for a <b>PERFECT LAUNCH</b> · Thread past barricades &amp; traffic for <b>NITRO</b> · Hit <b>GOLD RAMPS</b> to vault roadblocks for a <b>STUNT BOOST</b> · Draft rivals for <b>SLIPSTREAM</b>.</div>
+    </div>
+   </div>
+   </div>
+   <div class="rbActions">
+    <button id="rbCancel" class="secondary">CANCEL (ESC)</button>
+    <button id="rbStart" class="primary">🏁 START RACE (ENTER)</button>
+   </div>
+  </div>
+ </section>
+
+ <section id="profileScreen" class="overlay" hidden>
+  <div class="dialog profileDialog">
+   <div class="eyebrow">CAREER RECORD</div>
+   <h2>DRIVER PROFILE</h2>
+   <div class="profileGrid">
+    <div><small>LEVEL</small><strong id="profileLevel">1</strong></div>
+    <div><small>COINS</small><strong id="profileCoins">500</strong></div>
+    <div><small>DIAMONDS</small><strong id="profileDiamonds">10</strong></div>
+   </div>
+   <h3>STATISTICS</h3>
+   <p id="profileStats"></p>
+   <h3 id="profileAchHead">ACHIEVEMENTS (0 / 36)</h3>
+   <div id="profileBadges" class="achList"></div>
+   <button id="profileBack" class="primary">BACK TO MENU</button>
+  </div>
+ </section>
+
+
+ <section id="photoUi" hidden>
+  <div class="photoTop">
+   <div class="photoBadge">📸 PHOTO MODE<small>DRAG ORBIT · SCROLL ZOOM · WASD / Q-E MOVE · ESC EXIT</small></div>
+   <div style="display:flex;gap:8px">
+    <button id="photoSnap" class="primary smallBtn">📸 CAPTURE PNG</button>
+    <button id="photoExit" class="secondary smallBtn">✕ RESUME</button>
+   </div>
+  </div>
+  <div class="photoBar">
+   <label>FOV <input id="photoFov" type="range" min="28" max="90" value="54"><span id="photoFovVal">54°</span></label>
+   <label>TILT <input id="photoRoll" type="range" min="-25" max="25" value="0"><span id="photoRollVal">0°</span></label>
+   <button id="photoReset" class="secondary smallBtn">RESET CAM</button>
+  </div>
+ </section>
+
+ <section id="helpScreen" class="overlay" hidden>
+  <div class="dialog helpDialog">
+   <div class="eyebrow" data-uh="help">URBAN HAVOC v14.2.2 · QUICK REFERENCE</div><p>Fictional city and non-graphic arcade action. All currency is virtual. Game progress is stored locally; export JSON to transfer or back it up.</p>
+   <h2>CONTROLS &amp; GUIDE</h2>
+   <p>Everything can be operated via keyboard, mouse, Xbox/PlayStation controller, or the top-left Quick-Action Dock.</p>
+   <div class="helpGrid">
+    <div class="helpCard">
+     <h4>🚗 DRIVING &amp; RACING</h4>
+     <div class="helpRow"><span>Drive / Steer</span><b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</b></div>
+     <div class="helpRow"><span>Nitro Boost</span><b><kbd>SHIFT</kbd></b></div>
+     <div class="helpRow"><span>Handbrake Drift</span><b><kbd>SPACE</kbd></b></div>
+     <div class="helpRow"><span>Slow-Motion Focus</span><b>Hold <kbd>Z</kbd></b></div>
+     <div class="helpRow"><span>Enter / Exit Vehicle</span><b><kbd>E</kbd></b></div>
+     <div class="helpRow"><span>Start Race / Pay &amp; Spray / Buy</span><b><kbd>U</kbd> (or Click Pill)</b></div>
+     <div class="helpRow"><span>Recover to Road</span><b><kbd>R</kbd></b></div>
+    </div>
+    <div class="helpCard">
+     <h4>🔫 COMBAT &amp; DRIVE-BY</h4>
+     <div class="helpRow"><span>Aim Drive-By (in Car)</span><b>Hold <kbd>RMB</kbd> + Mouse</b></div>
+     <div class="helpRow"><span>Shoot Weapon</span><b><kbd>LMB</kbd> / <kbd>J</kbd></b></div>
+     <div class="helpRow"><span>Switch Weapon (On Foot)</span><b><kbd>1</kbd>–<kbd>4</kbd></b></div>
+     <div class="helpRow"><span>Reload / Use Medkit</span><b><kbd>K</kbd> / <kbd>L</kbd></b></div>
+     <div class="helpRow"><span>Take Cover / Takedown</span><b><kbd>V</kbd> / <kbd>X</kbd></b></div>
+     <div class="helpRow"><span>AI Partner Stance (Recruit at Safehouse)</span><b><kbd>O</kbd></b></div>
+     <div class="helpRow"><span>Throw / Cycle Grenade</span><b><kbd>G</kbd> / <kbd>B</kbd></b></div>
+     <div class="helpRow"><span>Tank Cannon / Air Rockets</span><b><kbd>F</kbd> / <kbd>LMB</kbd></b></div>
+    </div>
+    <div class="helpCard">
+     <h4>✈️ FLIGHT &amp; SKYDIVING</h4>
+     <div class="helpRow"><span>Plane Throttle / Brake</span><b><kbd>W</kbd> / <kbd>S</kbd></b></div>
+     <div class="helpRow"><span>Pitch Up / Heli Climb</span><b><kbd>SPACE</kbd></b></div>
+     <div class="helpRow"><span>Pitch Down / Heli Descend</span><b><kbd>SHIFT</kbd></b></div>
+     <div class="helpRow"><span>Bail Out Mid-Air</span><b><kbd>E</kbd> (Alt &gt; 6m)</b></div>
+     <div class="helpRow"><span>Deploy Parachute</span><b><kbd>SPACE</kbd> (Falling)</b></div>
+     <div class="helpRow"><span>Flight School / Stunt League / Convoy</span><b><kbd>E</kbd> at World Hubs</b></div>
+    </div>
+    <div class="helpCard">
+     <h4>📱 CITY TOOLS &amp; CONTROLLER</h4>
+     <div class="helpRow"><span>Havoc Phone (Rides/Daily/Empire)</span><b><kbd>TAB</kbd></b></div>
+     <div class="helpRow"><span>World Map &amp; Fast Travel</span><b><kbd>M</kbd> (or Click Minimap)</b></div>
+     <div class="helpRow"><span>FM Radio / Camera</span><b><kbd>N</kbd> / <kbd>C</kbd></b></div>
+     <div class="helpRow"><span>Photo Mode / Zen HUD</span><b><kbd>P</kbd> / <kbd>H</kbd></b></div>
+     <div class="helpRow"><span>Gamepad (Xbox / PS)</span><b>Auto-Detected</b></div>
+    </div>
+   </div>
+   <button id="helpBack" class="primary">GOT IT · BACK TO GAME</button>
+  </div>
+ </section>
+ <section id="error" class="overlay" hidden>
+  <div class="dialog">
+   <div class="eyebrow" id="errorEyebrow">GRAPHICS INITIALISATION</div>
+   <h2 id="errorTitle">UNAVAILABLE</h2>
+   <p id="errorText"></p>
+   <p id="errorHint">Use a current version of Chrome, Edge, Firefox or Safari with hardware acceleration enabled, and update your graphics drivers if the problem continues. No installation is required.</p>
+   <button id="retry" class="primary">RELOAD</button> <button id="errExport" class="secondary">EXPORT SAVE</button> <button id="errDiag" class="secondary">COPY DIAGNOSTICS</button>
+  </div>
+ </section>
+</main>
+<script>@@GAME@@</script></body></html>
