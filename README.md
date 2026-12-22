@@ -6,9 +6,13 @@
 
 ## 🎮 [PLAY NOW — FREE](https://hemang-singhal.github.io/urban-havoc/)
 
-![URBAN HAVOC](assets/cover.png)
+**[Download Offline Game](https://github.com/Hemang-Singhal/urban-havoc/archive/refs/heads/main.zip)**
 
-*Illustrative promotional artwork. [View actual gameplay](assets/gameplay.png).*
+![URBAN HAVOC — Ultimate Master Edition](assets/cover.webp)
+
+*Official illustrative promotional artwork.*
+
+---
 
 ## About the Game
 
@@ -18,17 +22,28 @@ Explore Harbour Metropolis, complete taxi missions, participate in races, perfor
 
 ## Key Features
 
-- 7.2 × 7.2 km open world.
-- 16 distinct districts.
-- 31 vehicles.
-- Taxi missions, racing and vehicle progression.
-- Aircraft and flight school activities.
-- Traffic, pedestrians and police pursuit systems.
-- Multiple camera perspectives.
-- Dynamic gameplay and exploration.
-- Local save system with import and export.
-- Standalone offline gameplay.
-- No installation, registration or paid currency.
+| Feature | Details |
+|---|---|
+| Open World | 7.2 × 7.2 km |
+| Districts | 16 distinct districts |
+| Vehicles | 31 vehicles |
+| Driving | Arcade driving, racing and stunts |
+| Missions | Taxi, racing and aviation activities |
+| City Simulation | Traffic, pedestrians and police pursuits |
+| Progression | Vehicle unlocks and player progression |
+| Cameras | Elevated, Far and Hood |
+| Save System | Local saves with JSON import and export |
+| Rendering | WebGL 2 |
+| Accessibility | Browser-based and standalone offline play |
+| Cost | Free to play |
+
+No installation, registration, paid currency or external game dependencies required.
+
+## Actual Gameplay
+
+![URBAN HAVOC — Actual Gameplay](assets/gameplay.png)
+
+*Actual in-game screenshot. Visual quality and performance may vary depending on hardware.*
 
 ## How to Play
 
@@ -36,19 +51,21 @@ Explore Harbour Metropolis, complete taxi missions, participate in races, perfor
 
 **[Launch URBAN HAVOC](https://hemang-singhal.github.io/urban-havoc/)**
 
-Open the link in a compatible desktop browser.
+Open the game in a compatible desktop browser.
 
 ### Offline
 
-1. Download the repository using Code → Download ZIP.
-2. Extract the ZIP.
+1. [Download the game ZIP](https://github.com/Hemang-Singhal/urban-havoc/archive/refs/heads/main.zip).
+2. Extract the downloaded ZIP.
 3. Open `index.html` in Chrome or Edge.
 
-A separately downloaded standalone HTML file can be opened directly without extraction.
+No installation or development software is required.
+
+Downloaded copies work offline. Offline reloading of the hosted website is not guaranteed.
 
 ## Controls
 
-| Action | Default key |
+| Action | Default Key |
 |---|---|
 | Drive / Move | WASD or Arrow Keys |
 | Nitro / Sprint | Shift |
@@ -60,7 +77,7 @@ A separately downloaded standalone HTML file can be opened directly without extr
 | Pause / Return | Esc |
 | Controls and Remapping | F1 / Settings |
 
-Specialised controls for aircraft and other activities are available through the in-game help.
+Some controls depend on the current vehicle, mode or context. Refer to the in-game help for aircraft and other specialised controls.
 
 ## System Requirements
 
@@ -68,52 +85,85 @@ Specialised controls for aircraft and other activities are available through the
 - Modern browser supporting WebGL 2.
 - Hardware acceleration enabled.
 - Keyboard and mouse recommended.
+- Chrome or Edge recommended.
 
-Performance depends on hardware and browser configuration. 60 FPS is a development target, not a guaranteed frame rate. Touch and gamepad compatibility have not been fully validated.
+Use the available graphics settings to suit your hardware.
+
+60 FPS is a development target, not a guaranteed frame rate. Mobile, touch and gamepad compatibility have not been fully validated.
 
 ## Save and Progress
 
 Game progress is stored locally in the browser.
 
-Use Settings → Export JSON to back up progress and Import JSON to restore it.
+- **Export JSON:** Back up your progress.
+- **Import JSON:** Restore previously saved progress.
 
-Online and offline versions may use separate browser storage. Export your progress before changing devices, clearing browser data or switching versions.
+Importing a save replaces existing progress after confirmation.
 
-## Privacy
+Online and offline versions may use separate browser storage. Export your progress before changing devices, renaming the local HTML file, clearing browser data or switching versions.
 
-The game does not require an account and has no custom tracking, advertising or analytics system.
+Backups are local, not cloud backups.
 
-Downloaded copies operate offline. Online access requires an initial internet connection and is subject to GitHub's applicable hosting and privacy policies.
+## Privacy and Security
+
+URBAN HAVOC does not require an account and contains no custom advertising, tracking or analytics system.
+
+The downloaded game operates offline without a custom backend.
+
+Online access requires an initial internet connection and is subject to GitHub's applicable hosting and privacy policies.
 
 See [Privacy Policy](PRIVACY.md).
 
 ## Development and Testing
 
-The repository contains the playable build, editable source code, assets, documentation and recorded test results.
+The repository includes the playable game, editable source code, visual assets, documentation, automated test scripts and recorded test results.
+
+The public release incorporates improvements to browser compatibility, GPU initialisation, save validation, interface behaviour and stability.
 
 - [Changelog](CHANGELOG.md)
 - [Test Report](TEST_REPORT.md)
 - [Known Issues](KNOWN_ISSUES.md)
 - [Release Checklist](RELEASE_CHECKLIST.md)
 
-The game is published through GitHub Pages. Performance across all physical devices and browser configurations has not been independently verified.
+Compatibility and performance across all physical devices and browser configurations have not been independently verified.
 
 ## Repository Structure
 
 | File / Folder | Purpose |
 |---|---|
 | `index.html` | Standalone playable game |
-| `assets/` | Artwork and visual assets |
-| `src/` | Editable game source |
+| `assets/` | Artwork, screenshots and icons |
+| `src/` | Editable game source code |
 | `tests/` | Automated tests and recorded results |
 | `README.md` | Project documentation |
 | `LICENSE.md` | Distribution and rights notice |
+| `PRIVACY.md` | Privacy policy |
+| `DISCLAIMER.md` | Project disclaimer |
+| `CHANGELOG.md` | Version history |
+| `TEST_REPORT.md` | Recorded testing results |
+| `KNOWN_ISSUES.md` | Known limitations |
+| `RELEASE_CHECKLIST.md` | Release verification checklist |
+
+## Developer Information
+
+The game uses JavaScript, HTML, CSS and WebGL 2.
+
+The `src/` directory contains the HTML template, stylesheets, JavaScript subsystem files and build script.
+
+For developers:
+
+- `python src/build.py` — rebuild the standalone HTML.
+- `python src/build.py --check` — verify source and build consistency.
+
+These commands are exclusively for development. Players do not require Python or any development tools.
 
 ## Disclaimer
 
-URBAN HAVOC is a fictional entertainment project. Its locations, characters, missions and activities are not intended to represent or encourage real-world unlawful or dangerous conduct.
+URBAN HAVOC is a fictional entertainment project containing simulated urban action, driving and violence.
 
-The game is not affiliated with or endorsed by any external game studio, vehicle manufacturer, government agency or commercial brand.
+Its locations, characters, missions and activities are not intended to represent, promote or encourage real-world unlawful or dangerous conduct.
+
+The project is not affiliated with or endorsed by any external game studio, vehicle manufacturer, government agency or commercial brand.
 
 Promotional artwork is illustrative and does not represent actual in-game graphical fidelity.
 
@@ -123,7 +173,11 @@ See [Full Disclaimer](DISCLAIMER.md).
 
 Copyright © 2026 Hemang Singhal, to the extent applicable to original material owned by the creator.
 
-Public availability of the source code does not constitute an unrestricted open-source licence. Third-party rights and applicable platform terms remain unaffected.
+Public availability of the source code does not constitute an unrestricted open-source licence.
+
+No blanket permission is granted for commercial redistribution, resale or relicensing of copyrighted project material.
+
+Third-party rights, applicable law and GitHub's platform terms remain unaffected. Copyright ownership and trademark clearance for all inherited material have not been independently established.
 
 See [Distribution and Rights Notice](LICENSE.md).
 
@@ -131,10 +185,14 @@ See [Distribution and Rights Notice](LICENSE.md).
 
 Report technical issues, bugs and suggestions through [GitHub Issues](https://github.com/Hemang-Singhal/urban-havoc/issues).
 
+When reporting a bug, include your browser, operating system and steps to reproduce the issue. Do not include private information or sensitive files.
+
 ---
 
-**URBAN HAVOC — Ultimate Master Edition**
+## URBAN HAVOC
 
-Developed by **Hemang Singhal**
+### Ultimate Master Edition
 
-[PLAY NOW](https://hemang-singhal.github.io/urban-havoc/) | [GitHub Repository](https://github.com/Hemang-Singhal/urban-havoc) | [Releases](https://github.com/Hemang-Singhal/urban-havoc/releases)
+**Developed by Hemang Singhal**
+
+[PLAY NOW](https://hemang-singhal.github.io/urban-havoc/) | [DOWNLOAD](https://github.com/Hemang-Singhal/urban-havoc/archive/refs/heads/main.zip) | [REPOSITORY](https://github.com/Hemang-Singhal/urban-havoc) | [RELEASES](https://github.com/Hemang-Singhal/urban-havoc/releases)
