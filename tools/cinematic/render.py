@@ -32,7 +32,7 @@ def main():
         try:
             with sync_playwright() as p:
                 browser=p.chromium.launch(headless=True,executable_path=args.chromium,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-dev-shm-usage','--no-sandbox','--disable-background-timer-throttling'])
-                ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=1,has_touch=False,is_mobile=False)
+                ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=1,has_touch=False,is_mobile=False,bypass_csp=True)
                 page=ctx.new_page();page.set_default_timeout(90000); page.add_init_script(CLOCK)
                 page.add_init_script("(()=>{let s=731;Math.random=()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296}})()")
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
