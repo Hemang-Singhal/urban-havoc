@@ -1,0 +1,136 @@
+{
+  "title": "URBAN HAVOC — Hinglish Viral Tech Breakdown",
+  "voice": "hi-IN-MadhurNeural",
+  "rate": "+8%",
+  "pitch": "+0Hz",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "render_scale": 0.67,
+  "graphics_preset": "High",
+  "bgm_volume": 0.15,
+  "use_director": false,
+  "badge_default": "URBAN HAVOC • 1.2 MB",
+  "end_pad_sec": 0.35,
+  "beats": [
+    {
+      "id": "hinglish_hook",
+      "voice_text": "Kya ek single 1.2 megabyte ki HTML file ke andar poora 7.2 kilometer ka 3D open-world city aa sakta hai?",
+      "pause_after_sec": 0.15,
+      "badge_text": "MADE IN INDIA • WEBGL2",
+      "caption_html": "1.2 MB FILE.<br><span>7.2 KM 3D CITY.</span>",
+      "subcaption": "No download. Seedha browser mein chalta hai.",
+      "metric_bar": {
+        "label": "SINGLE FILE SIZE",
+        "value": "1.2 MB ONLY",
+        "percent": 12,
+        "accent": "#ffc107"
+      },
+      "inputs": [
+        {
+          "key": "w",
+          "hold": true
+        },
+        {
+          "key": "Shift",
+          "hold": true
+        }
+      ]
+    },
+    {
+      "id": "hinglish_engine",
+      "voice_text": "Isme na Unity hai, na Unreal, na Three.js aur na koi server. Har shader, building aur engine sound pure code se generate hota hai.",
+      "pause_after_sec": 0.15,
+      "badge_text": "ZERO EXTERNAL LIBS",
+      "caption_html": "NO UNITY.<br><span>NO THREE.JS.</span>",
+      "subcaption": "Custom WebGL2 PBR shaders + synthesized audio.",
+      "metric_bar": {
+        "label": "DEPENDENCIES",
+        "value": "0 LIBRARIES",
+        "percent": 5,
+        "accent": "#00d9ff"
+      },
+      "inputs": [
+        {
+          "key": "w",
+          "hold": true
+        },
+        {
+          "key": "c",
+          "tap_at": 0.3
+        },
+        {
+          "key": "d",
+          "hold_from": 1.0,
+          "hold_to": 2.0
+        },
+        {
+          "key": "Space",
+          "hold_from": 1.1,
+          "hold_to": 1.8
+        }
+      ]
+    },
+    {
+      "id": "hinglish_vehicles",
+      "voice_text": "Harbour Metropolis mein 16 districts, 43 landmarks aur 31 playable vehicles hain — supercars, bikes, tank aur 4 flyable aircraft.",
+      "pause_after_sec": 0.15,
+      "badge_text": "31 PLAYABLE VEHICLES",
+      "caption_html": "CARS, TANK &<br><span>4 AIRCRAFT.</span>",
+      "subcaption": "16 Districts • 43 Landmarks • Full 3D City.",
+      "metric_bar": {
+        "label": "VEHICLE ROSTER",
+        "value": "31 VEHICLES",
+        "percent": 90,
+        "accent": "#39ff65"
+      },
+      "inputs": [
+        {
+          "key": "w",
+          "hold": true
+        },
+        {
+          "key": "Shift",
+          "hold": true
+        },
+        {
+          "key": "a",
+          "hold_from": 1.5,
+          "hold_to": 2.4
+        }
+      ]
+    },
+    {
+      "id": "hinglish_cta",
+      "voice_text": "Free mein khelne ka link bio mein hai. Pehle kya try karoge — 5-star police chase ya fighter jet uddaoge?",
+      "pause_after_sec": 0.3,
+      "badge_text": "PLAY FREE • LINK IN BIO",
+      "caption_html": "5-STAR CHASE<br><span>YA FIGHTER JET?</span>",
+      "subcaption": "Comment karo • hemang-singhal.github.io",
+      "metric_bar": {
+        "label": "COST TO PLAY",
+        "value": "100% FREE",
+        "percent": 100,
+        "accent": "#ff4055"
+      },
+      "inputs": [
+        {
+          "key": "w",
+          "hold": true
+        },
+        {
+          "key": "z",
+          "tap_at": 0.5
+        },
+        {
+          "key": "Shift",
+          "hold": true
+        },
+        {
+          "key": "z",
+          "tap_at": 2.8
+        }
+      ]
+    }
+  ]
+}
