@@ -23,6 +23,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import binascii
+import struct
 import functools
 import http.server
 import json
@@ -55,34 +58,45 @@ VIRTUAL_CLOCK_JS = r"""
   const realRAF = window.requestAnimationFrame.bind(window);
   const realCAF = window.cancelAnimationFrame.bind(window);
 
-  let locked = false;
-  let vNow = 0;
-  let vDateBase = realDateNow();
-  let nextId = 1;
-  const queue = new Map();
+  let locked = false, vNow = 0, vDateBase = 0;
+  let nextId = 1, pumpId = null;
+  const pending = new Map();
+  let active = null;
 
-  performance.now = () => (locked ? vNow : realPerfNow());
-  Date.now = () => (locked ? Math.floor(vDateBase + vNow) : realDateNow());
-
-  window.requestAnimationFrame = (cb) => {
-    if (!locked) {
-      return realRAF((ts) => {
-        if (locked) {
-          const id = nextId++;
-          queue.set(id, cb);
-          return;
-        }
-        cb(ts);
+  function dispatch(timestamp) {
+    active = new Map(pending);
+    pending.clear();
+    try {
+      for (const id of active.keys()) {
+        const cb = active.get(id);
+        active.delete(id);
+        cb(timestamp);
+      }
+    } finally {
+      active = null;
+    }
+  }
+  function schedule() {
+    if (!locked && pumpId === null && pending.size) {
+      pumpId = realRAF(ts => {
+        pumpId = null;
+        try { if (!locked) dispatch(ts); }
+        finally { schedule(); }
       });
     }
+  }
+
+  performance.now = () => locked ? vNow : realPerfNow();
+  Date.now = () => locked ? Math.floor(vDateBase + vNow) : realDateNow();
+  window.requestAnimationFrame = cb => {
     const id = nextId++;
-    queue.set(id, cb);
+    pending.set(id, cb);
+    schedule();
     return id;
   };
-
-  window.cancelAnimationFrame = (id) => {
-    queue.delete(id);
-    try { realCAF(id); } catch (_) {}
+  window.cancelAnimationFrame = id => {
+    pending.delete(id);
+    if (active) active.delete(id);
   };
 
   window.__UH_LOCK_CLOCK__ = () => {
@@ -90,22 +104,30 @@ VIRTUAL_CLOCK_JS = r"""
     vNow = realPerfNow();
     vDateBase = realDateNow() - vNow;
     locked = true;
+    if (pumpId !== null) {
+      realCAF(pumpId);
+      pumpId = null;
+    }
   };
 
-  window.__UH_STEP_FRAME__ = (dtMs) => {
+  // Run simulation callbacks during a real browser rendering opportunity.
+  // This preserves deterministic game time without starving Chromium's compositor.
+  window.__UH_STEP_FRAME__ = dtMs => new Promise((resolve, reject) => {
     if (!locked) window.__UH_LOCK_CLOCK__();
-    vNow += dtMs;
-    const batch = Array.from(queue.entries());
-    queue.clear();
-    for (const [, cb] of batch) {
+    const id = realRAF(() => {
+      clearTimeout(timer);
       try {
-        cb(vNow);
-      } catch (err) {
-        console.error('[REEL_STEP_ERR]', err);
-      }
-    }
-    return vNow;
-  };
+        if (!pending.size) throw new Error('No game animation callback is queued');
+        vNow += dtMs;
+        dispatch(vNow);
+        resolve(vNow);
+      } catch (error) { reject(error); }
+    });
+    const timer = setTimeout(() => {
+      realCAF(id);
+      reject(new Error('Native animation frame timed out'));
+    }, 15000);
+  });
 })();
 """
 
@@ -195,7 +217,7 @@ OVERLAY_BOOTSTRAP_JS = r"""
         position: absolute;
         left: 68px;
         right: 128px;
-        bottom: 300px;
+        bottom: 330px;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
@@ -263,7 +285,7 @@ OVERLAY_BOOTSTRAP_JS = r"""
       #uhReelOverlay .rCredit {
         position: absolute;
         left: 68px;
-        bottom: 240px;
+        bottom: 288px;
         font: 800 20px/1 'Segoe UI', 'DejaVu Sans', sans-serif;
         letter-spacing: 0.18em;
         color: rgba(220, 233, 245, 0.70);
@@ -645,40 +667,30 @@ def mux_final_mp4(
     return bgm_source
 
 
-def try_select_graphics_preset(page: Any, preset_name: str) -> str | None:
-    if not preset_name:
-        return None
-    try:
-        applied = page.evaluate(
-            """(target) => {
-              const selects = Array.from(document.querySelectorAll('select'));
-              for (const sel of selects) {
-                for (const opt of Array.from(sel.options)) {
-                  if (opt.textContent.trim().toLowerCase().includes(target.toLowerCase()) ||
-                      opt.value.trim().toLowerCase() === target.toLowerCase()) {
-                    sel.value = opt.value;
-                    sel.dispatchEvent(new Event('change', { bubbles: true }));
-                    return opt.textContent.trim();
-                  }
-                }
-              }
-              return null;
-            }""",
-            preset_name,
-        )
-        if applied:
-            print(f"[GFX] Applied graphics preset: {applied}")
-        return applied
-    except Exception as exc:
-        print(f"[GFX] Preset selection skipped: {exc}")
-        return None
+async def try_select_graphics_preset(page: Any, preset_name: str) -> str:
+    target = preset_name.strip().lower()
+    if target not in {"auto", "low", "balanced", "high", "ultra"}:
+        raise ValueError(f"Unsupported graphics preset: {preset_name}")
+    applied = await page.evaluate(
+        """(target) => {
+          const sel = document.getElementById('tier');
+          if (!sel || !Array.from(sel.options).some(o => o.value === target)) return null;
+          sel.value = target;
+          sel.dispatchEvent(new Event('change', {bubbles: true}));
+          return sel.value === target ? sel.selectedOptions[0].textContent.trim() : null;
+        }""", target,
+    )
+    if not applied:
+        raise RuntimeError(f"Game did not accept requested graphics preset {preset_name!r}")
+    print(f"[GFX] Applied graphics preset: {applied}", flush=True)
+    return applied
 
 
-def apply_director_commands(page: Any, director_cfg: dict[str, Any] | None) -> None:
+async def apply_director_commands(page: Any, director_cfg: dict[str, Any] | None) -> None:
     if not director_cfg:
         return
     try:
-        status = page.evaluate(
+        status = await page.evaluate(
             """(cfg) => {
               const d = window.__UH_DIRECTOR;
               if (!d) return 'missing';
@@ -697,7 +709,7 @@ def apply_director_commands(page: Any, director_cfg: dict[str, Any] | None) -> N
         print(f"[DIRECTOR] Hook call ignored: {exc}")
 
 
-def launch_cloud_chromium(playwright_obj: Any) -> tuple[Any, str]:
+async def launch_cloud_chromium(playwright_obj: Any) -> tuple[Any, str]:
     """Tries ANGLE+SwiftShader first (best WebGL2 support on ubuntu-24.04), with fallback."""
     profiles = [
         (
@@ -732,7 +744,7 @@ def launch_cloud_chromium(playwright_obj: Any) -> tuple[Any, str]:
     last_err: Exception | None = None
     for name, args in profiles:
         try:
-            browser = playwright_obj.chromium.launch(headless=True, args=args)
+            browser = await playwright_obj.chromium.launch(headless=True, args=args)
             return browser, name
         except Exception as exc:
             last_err = exc
@@ -740,7 +752,64 @@ def launch_cloud_chromium(playwright_obj: Any) -> tuple[Any, str]:
     raise RuntimeError(f"Could not launch Chromium with WebGL2 support: {last_err}")
 
 
-def capture_gameplay_video(
+def image_dimensions(data: bytes, fmt: str) -> tuple[int, int]:
+    """Validate the frame container and read dimensions without extra dependencies."""
+    if fmt == "png":
+        if (len(data) < 45 or data[:8] != b"\x89PNG\r\n\x1a\n"
+                or data[12:16] != b"IHDR" or data[-8:-4] != b"IEND"):
+            raise ValueError("Invalid or truncated PNG frame")
+        return struct.unpack(">II", data[16:24])
+    if len(data) < 16 or data[:2] != b"\xff\xd8" or data[-2:] != b"\xff\xd9":
+        raise ValueError("Invalid or truncated JPEG frame")
+    pos = 2
+    while pos + 4 < len(data):
+        if data[pos] != 0xff:
+            break
+        while pos < len(data) and data[pos] == 0xff:
+            pos += 1
+        if pos >= len(data):
+            break
+        marker = data[pos]
+        pos += 1
+        if marker == 0xda or marker == 0xd9:
+            break
+        if marker == 0x01 or 0xd0 <= marker <= 0xd7:
+            continue
+        if pos + 2 > len(data):
+            break
+        size = int.from_bytes(data[pos:pos+2], "big")
+        if size < 2 or pos + size > len(data):
+            break
+        if marker in {0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf}:
+            if size < 8:
+                break
+            height, width = struct.unpack(">HH", data[pos+3:pos+7])
+            return width, height
+        pos += size
+    raise ValueError("JPEG frame lacks a valid size marker")
+
+
+async def capture_frame(cdp: Any, fmt: str, width: int, height: int, frame: int) -> bytes:
+    params = {"format": fmt, "fromSurface": True, "captureBeyondViewport": False}
+    if fmt == "jpeg":
+        params["quality"] = 95
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            result = await asyncio.wait_for(cdp.send("Page.captureScreenshot", params), timeout=15)
+            data = base64.b64decode(result["data"], validate=True)
+            if image_dimensions(data, fmt) != (width, height):
+                raise ValueError(f"Unexpected frame dimensions: {image_dimensions(data, fmt)}")
+            return data
+        except Exception as exc:
+            last_error = exc
+            print(f"[CAPTURE] Frame {frame} attempt {attempt}/3: {type(exc).__name__}: {exc}", flush=True)
+            if attempt < 3:
+                await asyncio.sleep(0.2 * attempt)
+    raise RuntimeError(f"CDP screenshot failed at frame {frame} after 3 attempts") from last_error
+
+
+async def _capture_gameplay_video(
     game_url: str,
     resolved_beats: list[dict[str, Any]],
     total_frames: int,
@@ -753,7 +822,7 @@ def capture_gameplay_video(
     badge_default: str,
     raw_mp4: Path,
 ) -> dict[str, Any]:
-    from playwright.sync_api import sync_playwright
+    from playwright.async_api import async_playwright
 
     vp_w, vp_h = compute_even_viewport(out_w, out_h, render_scale)
     ffmpeg = require_binary("ffmpeg")
@@ -762,7 +831,7 @@ def capture_gameplay_video(
     vf_args = ["-vf", f"scale={out_w}:{out_h}:flags=lanczos"] if (vp_w != out_w or vp_h != out_h) else []
 
     ffmpeg_cmd = [
-        ffmpeg, "-y",
+        ffmpeg, "-y", "-hide_banner", "-loglevel", "warning", "-nostats",
         "-f", "image2pipe",
         "-vcodec", in_codec,
         "-r", str(fps),
@@ -774,12 +843,15 @@ def capture_gameplay_video(
         "-preset", "medium",
         str(raw_mp4),
     ]
-    ffmpeg_proc = subprocess.Popen(
-        ffmpeg_cmd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
+    ffmpeg_log = tempfile.TemporaryFile()
+    try:
+        ffmpeg_proc = subprocess.Popen(
+            ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=ffmpeg_log,
+        )
+    except BaseException:
+        ffmpeg_log.close()
+        raise
+    capture_error = None
 
     dt_ms = 1000.0 / float(fps)
     held_keys: set[str] = set()
@@ -793,64 +865,82 @@ def capture_gameplay_video(
     wall_render_sec = 0.0
 
     try:
-        with sync_playwright() as p:
-            browser, browser_profile = launch_cloud_chromium(p)
-            context = browser.new_context(
-                viewport={"width": vp_w, "height": vp_h},
+        async with async_playwright() as p:
+            browser, browser_profile = await launch_cloud_chromium(p)
+            context = await browser.new_context(
+                viewport={"width": 1280, "height": 720},  # game self-test known desktop layout
                 device_scale_factor=1,
                 has_touch=False,
                 is_mobile=False,
                 bypass_csp=True,
             )
-            page = context.new_page()
+            page = await context.new_page()
             page.on("pageerror", lambda err: page_errors.append(str(err)))
             page.on(
                 "console",
                 lambda msg: console_errors.append(msg.text) if msg.type == "error" else None,
             )
-            page.add_init_script(VIRTUAL_CLOCK_JS)
+            await page.add_init_script(VIRTUAL_CLOCK_JS)
 
             print(
                 f"[CAPTURE] Loading {game_url} | Viewport {vp_w}x{vp_h} -> Output {out_w}x{out_h} "
                 f"| Profile: {browser_profile} | Format: {capture_format}"
             )
-            page.goto(game_url, wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_selector("#app", timeout=30000)
-            time.sleep(1.5)
-
-            # Guarantee desktop layout (#rotateOverlay never triggers) and skip splash
-            page.evaluate("""() => {
+            await page.goto(game_url, wait_until="domcontentloaded", timeout=60000)
+            # v14.2.2 runs a delayed self-test when ?test is present. It
+            # changes game state and creates an overlay in front of Play.
+            # Wait for completion BEFORE selecting settings or starting play.
+            await page.wait_for_function(
+                """() => {
+                  if (document.getElementById('app')?.dataset.mode === 'ERROR')
+                    throw Error(document.getElementById('errorText')?.textContent || 'Game boot error');
+                  return window.__UH_TEST_SANDBOX === true &&
+                    Array.isArray(window.__selfTestResult) &&
+                    document.getElementById('app')?.dataset.mode === 'MENU' &&
+                    typeof document.getElementById('freePlay')?.onclick === 'function';
+                }""", timeout=120000,
+            )
+            selftest = await page.evaluate("""() => {
+              const tests = window.__selfTestResult;
+              const failed = tests.filter(t => !t[1]).map(t => t[0]);
+              document.getElementById('selftest')?.remove();
               document.documentElement.classList.remove('mob');
-              const skip = document.getElementById('splashSkip');
-              if (skip) {
-                skip.classList.remove('locked');
-                skip.click();
-              }
+              return {total: tests.length, failed};
             }""")
-            time.sleep(1.0)
+            print(f"[BOOT] Self-test: {json.dumps(selftest)}", flush=True)
+            # The integrity check is informative: fail if any game self-test
+            # failed rather than recording from an unexpectedly broken build.
+            if selftest["failed"]:
+                raise RuntimeError(f"Game self-test did not pass: {selftest['failed']}")
 
-            preset_applied = try_select_graphics_preset(page, graphics_preset)
-
-            if page.locator(".bigPlay").is_visible():
-                page.click(".bigPlay", force=True)
-            else:
-                page.evaluate("() => { const b = document.querySelector('.bigPlay'); if (b) b.click(); }")
-
-            # Wait for WebGL2 scene & procedural city generation on software renderer
-            time.sleep(2.2)
-
-            # Focus canvas & enable Zen HUD (H)
-            page.evaluate("() => { const c = document.getElementById('view'); if (c) c.focus(); }")
-            is_zen = page.evaluate("() => document.getElementById('app')?.classList.contains('zen') || false")
-            if not is_zen:
-                page.keyboard.press("h")
-                time.sleep(0.2)
-                is_zen = page.evaluate("() => document.getElementById('app')?.classList.contains('zen') || false")
-                if not is_zen:
-                    page.evaluate("() => document.getElementById('app')?.classList.add('zen')")
+            # Use the game's validated desktop viewport for self-tests, then
+            # switch to the requested vertical viewport before gameplay.
+            await page.set_viewport_size({"width": vp_w, "height": vp_h})
+            await page.wait_for_function(
+                "([w,h]) => innerWidth === w && innerHeight === h",
+                arg=[vp_w, vp_h], timeout=10000,
+            )
+            preset_applied = await try_select_graphics_preset(page, graphics_preset)
+            # Free roam avoids taxi mission / reward screens during recording.
+            await page.locator("#freePlay").click(timeout=30000)
+            await page.wait_for_function(
+                """() => {
+                  const a = document.getElementById('app');
+                  if (a?.dataset.mode === 'ERROR')
+                    throw Error(document.getElementById('errorText')?.textContent || 'Game startup error');
+                  return a?.dataset.mode === 'PLAYING' && !document.getElementById('hud')?.hidden;
+                }""", timeout=60000,
+            )
+            await page.evaluate("() => document.getElementById('view')?.focus()")
+            if not await page.evaluate("() => document.getElementById('app')?.classList.contains('zen')"):
+                await page.keyboard.press("h")
+            await page.wait_for_function(
+                "() => document.getElementById('app')?.classList.contains('zen')",
+                timeout=10000,
+            )
 
             # Verify WebGL2 compatibility without locking #view
-            webgl_info = page.evaluate(WEBGL2_PROBE_JS)
+            webgl_info = await page.evaluate(WEBGL2_PROBE_JS)
             print(f"[WEBGL2] Probe result: {json.dumps(webgl_info)}")
             if not webgl_info.get("ok"):
                 raise RuntimeError(f"WebGL2 compatibility check failed: {webgl_info}")
@@ -861,16 +951,21 @@ def capture_gameplay_video(
             if int(webgl_info.get("viewWidth", 0)) <= 0 or int(webgl_info.get("viewHeight", 0)) <= 0:
                 raise RuntimeError(f"Canvas #view has invalid dimensions: {webgl_info}")
 
+            if webgl_info.get("appMode") != "PLAYING":
+                raise RuntimeError(f"Game not in PLAYING mode: {webgl_info}")
+
+            cdp = await context.new_cdp_session(page)
+            await cdp.send("Page.enable")
             # Inject responsive 1080x1920 safe-zone overlay
-            page.evaluate(f"({OVERLAY_BOOTSTRAP_JS})({vp_w})")
+            await page.evaluate(f"({OVERLAY_BOOTSTRAP_JS})({vp_w})")
 
             # Lock virtual clock seamlessly before warm-up & capture
-            page.evaluate("window.__UH_LOCK_CLOCK__()")
+            await page.evaluate("window.__UH_LOCK_CLOCK__()")
 
             # Warm-up & software-rendering performance benchmark (12 virtual frames)
             for _ in range(12):
                 tw0 = time.perf_counter()
-                page.evaluate(f"window.__UH_STEP_FRAME__({dt_ms:.6f})")
+                await asyncio.wait_for(page.evaluate(f"window.__UH_STEP_FRAME__({dt_ms:.6f})"), timeout=20)
                 warmup_times_ms.append((time.perf_counter() - tw0) * 1000.0)
 
             warmup_median = statistics.median(warmup_times_ms)
@@ -883,9 +978,10 @@ def capture_gameplay_video(
             fired_taps: set[tuple[int, int]] = set()
             t0_wall = time.perf_counter()
 
-            shot_kwargs: dict[str, Any] = (
-                {"type": "jpeg", "quality": 95} if capture_format == "jpeg" else {"type": "png"}
-            )
+            max_speed = 0.0
+            expected_motion = False
+            frame_digest = None
+            distinct_frames = 0
 
             for frame in range(total_frames):
                 tf0 = time.perf_counter()
@@ -901,10 +997,10 @@ def capture_gameplay_video(
 
                 if beat_idx != active_beat_idx:
                     for k in list(held_keys):
-                        page.keyboard.up(k)
+                        await page.keyboard.up(k)
                         held_keys.remove(k)
                     active_beat_idx = beat_idx
-                    apply_director_commands(page, beat.get("director"))
+                    await apply_director_commands(page, beat.get("director"))
 
                 desired_holds: set[str] = set()
                 for act_idx, act in enumerate(beat.get("inputs") or []):
@@ -923,13 +1019,13 @@ def capture_gameplay_video(
                         tap_id = (beat_idx, act_idx)
                         if beat_local_sec >= tap_t and tap_id not in fired_taps:
                             fired_taps.add(tap_id)
-                            page.keyboard.press(key)
+                            await page.keyboard.press(key)
 
                 for k in list(held_keys - desired_holds):
-                    page.keyboard.up(k)
+                    await page.keyboard.up(k)
                     held_keys.remove(k)
                 for k in list(desired_holds - held_keys):
-                    page.keyboard.down(k)
+                    await page.keyboard.down(k)
                     held_keys.add(k)
 
                 overlay_state = {
@@ -941,12 +1037,26 @@ def capture_gameplay_video(
                     "beatLocalSec": beat_local_sec,
                     "globalProgress": frame / float(max(1, total_frames - 1)),
                 }
-                page.evaluate(
-                    "([dt, st]) => { window.__UH_STEP_FRAME__(dt); window.__UH_RENDER_OVERLAY__(st); }",
-                    [dt_ms, overlay_state],
-                )
-
-                frame_bytes = page.screenshot(**shot_kwargs)
+                expected_motion |= bool(desired_holds.intersection({"w", "W", "KeyW", "ArrowUp"}))
+                state = await asyncio.wait_for(page.evaluate(
+                    """async ([dt, st]) => {
+                        await window.__UH_STEP_FRAME__(dt);
+                        window.__UH_RENDER_OVERLAY__(st);
+                        const a = document.getElementById('app');
+                        return {mode: a?.dataset.mode,
+                                speed: Number(document.getElementById('speed')?.textContent || 0),
+                                error: document.getElementById('errorText')?.textContent};
+                    }""", [dt_ms, overlay_state],
+                ), timeout=20)
+                if state["mode"] != "PLAYING":
+                    raise RuntimeError(f"Frame {frame}: game left PLAYING mode: {state}")
+                max_speed = max(max_speed, float(state.get("speed") or 0))
+                frame_bytes = await capture_frame(cdp, capture_format, vp_w, vp_h, frame)
+                # Ensure the game has not returned an identical screenshot stream.
+                digest = binascii.crc32(frame_bytes)
+                if digest != frame_digest:
+                    distinct_frames += 1
+                    frame_digest = digest
                 assert ffmpeg_proc.stdin is not None
                 ffmpeg_proc.stdin.write(frame_bytes)
                 frame_times_ms.append((time.perf_counter() - tf0) * 1000.0)
@@ -963,15 +1073,54 @@ def capture_gameplay_video(
 
             wall_render_sec = time.perf_counter() - t0_wall
             for k in list(held_keys):
-                page.keyboard.up(k)
-            browser.close()
+                await page.keyboard.up(k)
+            if distinct_frames < min(2, total_frames):
+                raise RuntimeError("Browser produced a frozen video stream")
+            if expected_motion and max_speed <= 0:
+                raise RuntimeError("Forward input was sent but game speed never increased")
+            await cdp.detach()
+            await context.close()
+            await browser.close()
+    except BaseException as exc:
+        capture_error = exc
+        raise
     finally:
-        if ffmpeg_proc.stdin:
-            ffmpeg_proc.stdin.close()
-        stderr_out = ffmpeg_proc.stderr.read().decode("utf-8", errors="ignore") if ffmpeg_proc.stderr else ""
-        rc = ffmpeg_proc.wait()
-        if rc != 0:
-            raise RuntimeError(f"FFmpeg video encoding failed (exit {rc}):\n{stderr_out}")
+        # Preserve the first exception (e.g. browser timeout). Encoder errors
+        # from a partial or empty frame stream are secondary diagnostics.
+        try:
+            if ffmpeg_proc.stdin:
+                try:
+                    ffmpeg_proc.stdin.close()
+                except BrokenPipeError:
+                    if capture_error is None:
+                        raise
+            if capture_error is not None and ffmpeg_proc.poll() is None:
+                ffmpeg_proc.terminate()
+            try:
+                rc = ffmpeg_proc.wait(timeout=120 if capture_error is None else 10)
+            except subprocess.TimeoutExpired:
+                ffmpeg_proc.kill()
+                rc = ffmpeg_proc.wait(timeout=10)
+            ffmpeg_log.seek(0)
+            stderr_out = ffmpeg_log.read().decode("utf-8", errors="replace")
+            if rc != 0:
+                if capture_error is None:
+                    raise RuntimeError(f"FFmpeg video encoding failed (exit {rc}):\n{stderr_out}")
+                print(f"[ENCODER] Capture aborted; FFmpeg exit {rc}: {stderr_out[-3000:]}", file=sys.stderr)
+        except Exception as cleanup_error:
+            if capture_error is None:
+                raise
+            print(f"[ENCODER] Cleanup warning: {cleanup_error}", file=sys.stderr)
+        finally:
+            if ffmpeg_proc.poll() is None:
+                ffmpeg_proc.kill()
+                ffmpeg_proc.wait(timeout=10)
+            ffmpeg_log.close()
+
+    streams = probe_media(raw_mp4).get("streams", [])
+    video = next((st for st in streams if st.get("codec_type") == "video"), None)
+    if not video or int(video.get("nb_frames") or 0) != total_frames:
+        raise RuntimeError(f"Encoded frame count mismatch: expected {total_frames}, got {video}")
 
     sorted_ms = sorted(frame_times_ms)
     p95_idx = min(len(sorted_ms) - 1, max(0, int(math.ceil(0.95 * len(sorted_ms))) - 1))
@@ -984,6 +1133,9 @@ def capture_gameplay_video(
         "graphics_preset_requested": graphics_preset,
         "graphics_preset_applied": preset_applied,
         "total_frames": total_frames,
+        "distinct_consecutive_frames": distinct_frames,
+        "max_speed_kmh": max_speed,
+        "capture_backend": "CDP Page.captureScreenshot",
         "target_fps": fps,
         "wall_render_sec": round(wall_render_sec, 2),
         "effective_capture_fps": round(total_frames / max(0.01, wall_render_sec), 2),
@@ -1115,7 +1267,7 @@ def main() -> int:
 
         raw_mp4 = work_dir / "raw_video.mp4"
         try:
-            capture_stats = capture_gameplay_video(
+            capture_stats = asyncio.run(_capture_gameplay_video(
                 game_url=game_url,
                 resolved_beats=resolved_beats,
                 total_frames=total_frames,
@@ -1127,7 +1279,7 @@ def main() -> int:
                 capture_format=args.capture_format,
                 badge_default=badge_default,
                 raw_mp4=raw_mp4,
-            )
+            ))
         finally:
             httpd.shutdown()
             httpd.server_close()
