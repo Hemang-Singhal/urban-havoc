@@ -1,27 +1,16 @@
-# Changelog
+# Changelog — URBAN HAVOC Cinematic Trailer Factory V3 (Legendary Edition)
 
-## v14.2.2 — Restored Branding Edition (2026-12-22)
-- Restored the exact v14.1 promotional cover and both original icons, HS crest, and HEMANG SINGHAL PRESENTS intro at the creator’s explicit request.
-- Restored creator credit in README; kept actual gameplay screenshot separate.
-- Retained v14.2.1 GPU-context and gesture fixes, v14.2 save/security hardening, offline runtime, and all inherited gameplay.
-- Corrected error-screen CSS selector and consistent three-part release version/filename metadata.
-- Refreshed build hashes, artwork integrity assertions and test evidence for this version.
+## [3.0.0] — Dhurandhar-Inspired Legendary Edition
+### Fixed (All Previous V1/V2 & `video_1.mp4` Defects Resolved)
+- **Eliminated giant cream/yellow ground searchlight circle:** Root-caused to `Wanted.draw()` (`meshes.light` 14 m disc in `C('fff6c8')`) in `src/13_application.js`; cleanly suppressed inside the isolated temporary copy when `?test&reel=1` is active.
+- **Eliminated floating enemy markers, coins, taxi beams & world rings:** Suppressed `meshes.mark`, `activeTgt`, `arcade.items`, `City.skyRings`, `h.tele`, and hub rings in cinema mode while preserving live tank shells, air rockets, debris, smoke, shadows, reflections, and enemies.
+- **Fixed vertical 9:16 vehicle cropping:** Recalculated exact horizontal FOV (`hFOV = 34.6°` at `vFOV = 58°` on 9:16) and upgraded all 9 shot camera rigs (`vFOV 62°–74°`, low-lead centering, full-span safe distances, downward skyline pitch, and native `cameraProbe` anti-clipping).
+- **Fixed airport runway aircraft overlap:** Shifted `SKYRAZOR FIGHTER` ground roll (`x = -135, z = 2058`) and launch (`x = -110, z = 2058`) clear of parked `CLOUDWING T` (`-185, 2058`) and `SKYLINER 200` (`-185, 2084`).
+- **Upgraded flat midday visuals to atmospheric Sunset & Neon Night lighting:** Uses URBAN HAVOC's own built-in `G.ENVIRONMENTS.sunset` and `G.ENVIRONMENTS.night` PBR lighting presets plus real cannon (`fireShell`) and rocket (`AirOps.fireRocket`) gameplay action.
+- **Replaced harsh buzzing synth audio with clean Silent Master default + genuine `EngineAudio` capture + Authorised Audio Beat-Sync:** Records real virtual-time `EngineAudio` calls via `OfflineAudioContext` and adds NumPy spectral-flux percussion onset detection (`audio_sync.py`) with `-14 LUFS / -1 dBTP` mastering.
+- **Prevented Playwright timeouts, CSP unsafe-eval errors, and slow installs:** Added native-rAF virtual clock pacing, bounded CDP retries with JPEG SOF dimension validation, primary-exception preservation, valid `src/build.py` SHA-256 CSP rebuilding, and Playwright browser caching (`actions/cache@v4`).
 
-## v14.2.1
-- Fixed: GPU auto-detection no longer locks the game canvas (restores opaque, high-performance WebGL2 context).
-- Fixed: iOS pinch gestures are blocked only while driving.
-
-## v14.2 — Public Release Edition (2026-12-22)
-- Retained v14.1's game systems, city, vehicles, class IDs, physics, modes, economy and schema-7 saves.
-- Replaced embedded identifying cover, both icons, introductory credit and initials with a real in-engine scene and neutral independent-project branding.
-- Removed the direct external game reference; revised potentially brand-associated display names for vehicles and the sidearm without changing IDs or gameplay tuning.
-- Restored course selection in short landscape windows through an accessible native dropdown with all courses and live preview updates.
-- Added nested save-structure limits and rejection of prototype-sensitive keys, oversize/deep inputs, non-finite values and excessively large structures. Daily records are bounded and sanitised.
-- Prevented overlapping import/reset/restore actions while a save file is being read, aligned the 1 MiB file limit with decoder, and accurately report restore in session-only storage.
-- Fixed the second-wind count leaking from a previous combat profile when restoring/importing/resetting.
-- Moved CSP before scripts and pinned executable inline scripts by SHA-256; disallowed remote resources, workers, objects, base URLs and form submission. Added no-referrer.
-- Removed the inactive service-worker hook and automatic persistent-storage request; clarified downloaded offline play versus fresh hosted loading.
-- Added public-release documentation, actual browser results, modular build sources and root-level GitHub Pages entry.
-
-## v14.1 (foundation)
-Responsive menu, race briefing and garage changes, version consistency, duplicate metadata removal, focus recovery and 101 built-in checks. The full inherited gameplay implementation is retained; v14.2 is a focused release hardening and public-readiness update, not a new graphics/world generation.
+### Added
+- Exact **30-second** (and **20-second**) Dhurandhar-inspired storyboard (`00:00–00:30` with `00:04.000`, `00:08.000`, `00:15.000`, `00:21.000`, `00:23.000`, `00:25.0–00:27.5` 5-shot rapid montage, and `00:27.5–00:30.0` Grand Finale).
+- Pillow RGBA monumental title cards rendered strictly inside Reels/Shorts safe zones (`THE CITY HAS RULES.`, `BREAK THEM.`, `URBAN HAVOC`, `SKYRAZOR — FIGHTER JET`, `RULE THE SKIES.`, `IRON BRUTE`, `RULE THE STREETS.`, and `URBAN HAVOC / ONE CITY. NO LIMITS. / PLAY FREE — LINK IN BIO`).
+- Comprehensive 8-input manual-only workflow `.github/workflows/cinematic-trailer-v3.yml` and full automated QA suite `verify.py`.
