@@ -1,0 +1,260 @@
+name: URBAN HAVOC — Cinematic Trailer Factory V3 (Legendary Edition)
+
+on:
+  workflow_dispatch:
+    inputs:
+      render_mode:
+        description: "Render mode (Preview = faster encode; Full = archival CRF 17 master)"
+        required: true
+        type: choice
+        options:
+          - Preview
+          - Full
+        default: Preview
+      frame_rate:
+        description: "Frame rate (30 FPS recommended default; 60 FPS for Full master)"
+        required: true
+        type: choice
+        options:
+          - "30"
+          - "60"
+        default: "30"
+      graphics:
+        description: "In-game graphics preset (High recommended on SwiftShader; Ultra for max detail)"
+        required: true
+        type: choice
+        options:
+          - High
+          - Ultra
+        default: High
+      render_scale:
+        description: "Internal 9:16 browser render scale (final MP4 is always 1080x1920)"
+        required: true
+        type: choice
+        options:
+          - "0.5"
+          - "0.67"
+          - "1.0"
+        default: "0.67"
+      editing_style:
+        description: "Cinematic editing & colour grading style"
+        required: true
+        type: choice
+        options:
+          - Dhurandhar-inspired
+          - Standard cinematic
+        default: Dhurandhar-inspired
+      audio_mode:
+        description: "Audio mode (Silent default; Supplied audio uses private secret SUPPLIED_AUDIO_B64)"
+        required: true
+        type: choice
+        options:
+          - Silent
+          - Gameplay audio
+          - Supplied audio
+        default: Silent
+      smoke_test:
+        description: "Fast smoke test (verifies all shots & sample frames, uploads no MP4)"
+        required: false
+        type: boolean
+        default: false
+      duration:
+        description: "Final trailer duration in seconds"
+        required: true
+        type: choice
+        options:
+          - "30"
+          - "20"
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: urban-havoc-cinematic-v3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cinematic-trailer-v3:
+    name: Capture, Edit & Verify URBAN HAVOC V3 Trailer (Cloud Runner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository (read-only, no persisted credentials)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Audit original production game & pin SHA-256
+        run: |
+          INDEX_SHA=$(sha256sum index.html | awk '{print $1}')
+          echo "EXPECTED_INDEX_SHA256=${INDEX_SHA}" >> "$GITHUB_ENV"
+          echo "Pinned production index.html SHA-256: ${INDEX_SHA}"
+          python3 src/build.py --check
+          python3 tests/static_check.py
+
+      - name: Set up Python 3.11 with pip caching
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "tools/cinematic_v3/requirements.txt"
+
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r tools/cinematic_v3/requirements.txt
+
+      - name: Cache Playwright Chromium browser binaries
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('tools/cinematic_v3/requirements.txt') }}
+
+      - name: Install system media/WebGL2 deps & Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1-mesa-dri libatomic1 fonts-dejavu-core
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            python3 -m playwright install chromium
+          fi
+          python3 -m playwright install-deps chromium
+
+      - name: Resolve workflow options & prepare disposable temp workspace
+        id: cfg
+        env:
+          IN_MODE: ${{ inputs.render_mode }}
+          IN_GFX: ${{ inputs.graphics }}
+          IN_STYLE: ${{ inputs.editing_style }}
+          IN_AUDIO: ${{ inputs.audio_mode }}
+          IN_DUR: ${{ inputs.duration }}
+          IN_FPS: ${{ inputs.frame_rate }}
+        run: |
+          mkdir -p /tmp/uh_v3/previews
+          RMODE=$(echo "$IN_MODE" | tr '[:upper:]' '[:lower:]')
+          PRESET=$(echo "$IN_GFX" | tr '[:upper:]' '[:lower:]')
+          if [ "$IN_STYLE" = "Dhurandhar-inspired" ]; then
+            STYLE="dhurandhar-inspired"
+          else
+            STYLE="standard-cinematic"
+          fi
+          if [ "$IN_AUDIO" = "Gameplay audio" ]; then
+            AMODE="gameplay_audio"
+          elif [ "$IN_AUDIO" = "Supplied audio" ]; then
+            AMODE="supplied_audio"
+          else
+            AMODE="silent"
+          fi
+          DATE_STAMP=$(date -u +%Y%m%d)
+          OUT_NAME="urban-havoc-v3-${STYLE}-${IN_DUR}s-${IN_FPS}fps-${AMODE}-${DATE_STAMP}-run${GITHUB_RUN_NUMBER}.mp4"
+          echo "render_mode=${RMODE}" >> "$GITHUB_OUTPUT"
+          echo "preset=${PRESET}" >> "$GITHUB_OUTPUT"
+          echo "style=${STYLE}" >> "$GITHUB_OUTPUT"
+          echo "audio_mode=${AMODE}" >> "$GITHUB_OUTPUT"
+          echo "out_name=${OUT_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Config: mode=${RMODE}, fps=${IN_FPS}, preset=${PRESET}, style=${STYLE}, audio=${AMODE}, out=${OUT_NAME}"
+
+      - name: Decode optional private authorised audio secret (never stored in repo)
+        if: inputs.audio_mode == 'Supplied audio' && inputs.smoke_test == false
+        env:
+          SUPPLIED_AUDIO_B64: ${{ secrets.SUPPLIED_AUDIO_B64 }}
+        run: |
+          if [ -z "$SUPPLIED_AUDIO_B64" ]; then
+            echo "[ERROR] Supplied audio mode requires the private GitHub Actions secret SUPPLIED_AUDIO_B64 (base64-encoded authorised MP3/WAV)."
+            echo "Tip: To keep copyrighted audio 100% off GitHub, run with Audio mode = Silent and mix locally using:"
+            python3 tools/cinematic_v3/audio_sync.py --print-local-mix-cmd --duration "${{ inputs.duration }}"
+            exit 1
+          fi
+          printf '%s' "$SUPPLIED_AUDIO_B64" | base64 -d > /tmp/uh_v3/supplied_audio.bin
+          # Probe with ffprobe to confirm valid audio before capture
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,duration -of default=nw=1 /tmp/uh_v3/supplied_audio.bin
+
+      - name: Capture genuine URBAN HAVOC military gameplay (isolated copy)
+        run: |
+          CAP_FLAGS=()
+          if [ "${{ inputs.smoke_test }}" = "true" ]; then
+            CAP_FLAGS+=(--smoke-test)
+          fi
+          if [ "${{ steps.cfg.outputs.audio_mode }}" != "silent" ]; then
+            CAP_FLAGS+=(--capture-game-audio)
+          fi
+          python3 -u tools/cinematic_v3/capture.py \
+            --repo "." \
+            --storyboard "tools/cinematic_v3/storyboard.json" \
+            --work-dir "/tmp/uh_v3" \
+            --fps "${{ inputs.frame_rate }}" \
+            --preset "${{ steps.cfg.outputs.preset }}" \
+            --scale "${{ inputs.render_scale }}" \
+            "${CAP_FLAGS[@]}"
+
+      - name: Assemble cinematic trailer (FFmpeg grading, titles, montage & audio sync)
+        if: inputs.smoke_test == false
+        run: |
+          EDIT_FLAGS=()
+          if [ "${{ steps.cfg.outputs.audio_mode }}" = "supplied_audio" ]; then
+            EDIT_FLAGS+=(--supplied-audio "/tmp/uh_v3/supplied_audio.bin")
+          fi
+          python3 -u tools/cinematic_v3/edit.py \
+            --storyboard "tools/cinematic_v3/storyboard.json" \
+            --manifest "/tmp/uh_v3/capture_manifest.json" \
+            --work-dir "/tmp/uh_v3" \
+            --output "/tmp/uh_v3/${{ steps.cfg.outputs.out_name }}" \
+            --fps "${{ inputs.frame_rate }}" \
+            --duration "${{ inputs.duration }}" \
+            --style "${{ steps.cfg.outputs.style }}" \
+            --audio-mode "${{ steps.cfg.outputs.audio_mode }}" \
+            --render-mode "${{ steps.cfg.outputs.render_mode }}" \
+            "${EDIT_FLAGS[@]}"
+
+      - name: Verify all QA gates & production immutability
+        run: |
+          VER_FLAGS=()
+          if [ "${{ inputs.smoke_test }}" != "true" ]; then
+            VER_FLAGS+=(--edit-report "/tmp/uh_v3/edit_report.json" --mp4 "/tmp/uh_v3/${{ steps.cfg.outputs.out_name }}")
+          fi
+          python3 -u tools/cinematic_v3/verify.py \
+            --manifest "/tmp/uh_v3/capture_manifest.json" \
+            --index-html "index.html" \
+            --expected-index-sha256 "${EXPECTED_INDEX_SHA256}" \
+            --preview-dir "/tmp/uh_v3/previews" \
+            --report "/tmp/uh_v3/verify_report.json" \
+            "${VER_FLAGS[@]}"
+
+          git diff --exit-code -- index.html src/ tests/ assets/
+
+      - name: Upload verified final MP4 artifact only (1-day expiry, no archive zip)
+        if: success() && inputs.smoke_test == false
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cfg.outputs.out_name }}
+          path: /tmp/uh_v3/${{ steps.cfg.outputs.out_name }}
+          archive: false
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Clean temporary runner files & write download/privacy guide
+        if: always()
+        run: |
+          rm -rf /tmp/uh_v3 || true
+          {
+            echo ""
+            echo "### Download, Local Mixing & Privacy Guide"
+            if [ "${{ inputs.smoke_test }}" = "true" ]; then
+              echo "- **Smoke test complete.** All gameplay milestones & sample frames were verified. No MP4 artifact was uploaded."
+              echo "- Run again with **Smoke test = false** to generate the downloadable MP4."
+            else
+              echo "1. Under **Artifacts** below, click \`${{ steps.cfg.outputs.out_name }}\` to download the MP4 straight into your laptop's **Downloads** folder."
+              echo "2. Open and check the MP4 locally."
+              echo "3. **Public repository privacy notice:** Because this repository is public, workflow artifacts may be accessible to signed-in GitHub users until deleted. Click the **trash can (Delete)** icon next to the artifact right after downloading. (Auto-expires in **1 day**.)"
+              echo "4. **Optional local-only audio mixing (keeps copyrighted music 100% private on your laptop):**"
+              echo '```bash'
+              python3 tools/cinematic_v3/audio_sync.py --print-local-mix-cmd \
+                --silent-mp4 "${{ steps.cfg.outputs.out_name }}" \
+                --audio-file "dhurandhar_authorised.mp3" \
+                --output-mp4 "urban-havoc-v3-with-music.mp4" \
+                --duration "${{ inputs.duration }}"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
